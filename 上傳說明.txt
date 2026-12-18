@@ -1,0 +1,39 @@
+【建議的 GitHub 上傳方式】
+
+一、建立倉庫
+1. 登入 GitHub → 右上角「＋」→ New repository。
+2. Repository name 建議用英文，例如：slide-whiteboard（簡報白板化工具）。
+3. 選 Public（或 Private），不要勾 Add README／.gitignore／license（本資料夾已有）。
+
+二、上傳原始碼（擇一）
+方法 A：網頁拖曳（最簡單，檔案不多時可用）
+  1. 進入新倉庫 → 「uploading an existing file」。
+  2. 把本資料夾「裡面的內容」（不含 Release附件 資料夾）全部拖進去，保持 Web\ 子資料夾結構。
+  3. 填 commit 訊息 → Commit changes。
+  註：網頁一次最多 100 個檔案，單檔需小於 25 MB（純網頁版 HTML 約 1.6 MB，沒問題）。
+
+方法 B：Git 指令（建議，之後更新也方便）
+  在本資料夾開 PowerShell：
+    git init
+    git add .
+    git commit -m "簡報白板化工具 初版"
+    git branch -M main
+    git remote add origin https://github.com/你的帳號/倉庫名.git
+    git push -u origin main
+  （.gitignore 已排除 Release附件 資料夾與 bin/obj/dist。）
+
+三、發佈 exe（不要直接放進倉庫）
+  exe 約 80 MB，接近 GitHub 單檔 100 MB 上限，也不適合放在原始碼裡。請改用 Releases：
+  1. 倉庫頁面右側 → Releases → Create a new release。
+  2. Tag 填 v1.0.0，標題「簡報白板化工具 v1.0.0」。
+  3. 把「Release附件-請用GitHub-Releases上傳\簡報白板化工具.exe」拖到 Attach binaries 區。
+  4. Publish release。使用者即可從 Releases 頁下載。
+
+四、讓純網頁版可直接線上使用（選用）
+  1. 把「簡報白板化工具-純網頁版.html」另存一份命名為 index.html 放在倉庫根目錄。
+  2. Settings → Pages → Source 選 Deploy from a branch → main / (root) → Save。
+  3. 幾分鐘後即可用 https://你的帳號.github.io/倉庫名/ 開啟（學生 iPad 連課堂仍需桌機版）。
+
+五、提醒
+  - README.md 已寫明使用說明與授權；若倉庫名稱不同，請自行調整文中連結。
+  - 上傳前可再確認沒有放入個人資料（本資料夾只含程式原始碼與說明）。
