@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>簡報白板化工具（純網頁版・備課用）</title>
+<style>
+:root{--bg:#F6F3FB;--card:#fff;--ink:#4A4458;--sub:#8C7FA8;--lav:#B8A9E8;--lavs:#E9E3F8;--pink:#FFD6E5;--mint:#C9F0DE;--sky:#CDE8FB;--lemon:#FFF3B8;--peach:#FFE0C7;--div:#E4DDF0;--sh:0 6px 20px rgba(120,100,170,.16)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei UI","PingFang TC","Noto Sans TC",system-ui,sans-serif;font-size:14px;overflow:hidden;user-select:none;-webkit-user-select:none}
+button,input,select{font:inherit;color:inherit}
+#app{display:grid;grid-template-rows:auto auto 1fr;height:100%}
+header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--card);margin:10px 12px 0;border-radius:18px;box-shadow:var(--sh);position:relative;z-index:30}
+.logo{display:flex;align-items:center;gap:8px;margin-right:6px}
+.logo b{display:block;font-size:15px}.logo small{display:block;color:var(--sub);font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logo i{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--lav),var(--pink));display:grid;place-items:center;font-style:normal;color:#fff;font-size:18px}
+.pill{border:0;border-radius:14px;padding:8px 14px;cursor:pointer;background:var(--lavs);font-weight:600}
+.pill:hover{filter:brightness(.96)}.pill:disabled{opacity:.4;cursor:default}
+.pill.pk{background:var(--pink)}.pill.mt{background:var(--mint)}.pill.sk{background:var(--sky)}.pill.lm{background:var(--lemon)}.pill.pc{background:var(--peach)}
+.tools{display:flex;gap:2px;flex:1;justify-content:center;flex-wrap:wrap}
+.tool{border:0;background:transparent;border-radius:12px;padding:5px 9px;cursor:pointer;display:flex;flex-direction:column;align-items:center;min-width:44px}
+.tool span{font-size:19px;line-height:1.2}.tool em{font-style:normal;font-size:11px;color:var(--sub)}
+.tool:hover{background:var(--lavs)}.tool.on{background:var(--lav);color:#fff}.tool.on em{color:#fff}
+.sep{width:1px;align-self:stretch;background:var(--div);margin:4px 4px}
+.menu{position:relative}
+.pop{position:absolute;top:calc(100% + 6px);left:0;background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:6px;display:none;min-width:200px;z-index:50}
+.pop.show{display:block}
+.pop button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;border-radius:10px;cursor:pointer}
+.pop button:hover{background:var(--lavs)}
+#opts{display:flex;align-items:center;gap:10px;padding:6px 26px;min-height:40px;flex-wrap:wrap}
+#opts label{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:13px}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--div);cursor:pointer;display:inline-block;flex:none}
+.sw.on{box-shadow:0 0 0 2px var(--ink)}
+.sw.none{background:linear-gradient(135deg,#fff 45%,#f55 46%,#f55 54%,#fff 55%)}
+main{display:grid;grid-template-columns:190px minmax(0,1fr) 230px;gap:12px;padding:0 12px 12px;min-height:0}
+aside{background:var(--card);border-radius:18px;box-shadow:var(--sh);padding:10px;overflow:auto;min-height:0}
+#thumbs{display:flex;flex-direction:column;gap:8px}
+.th{position:relative;border-radius:10px;padding:6px 6px 4px;cursor:pointer;border:2px solid transparent;background:#fff}
+.th.on{border-color:var(--lav);background:var(--lavs)}
+.th.dragover{border-top-color:#f78}
+.thv{position:relative;overflow:hidden;border-radius:6px;box-shadow:0 0 0 1px var(--div);background:#fff}
+.th small{display:block;text-align:center;color:var(--sub);font-size:11px;margin-top:2px}
+.tbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:8px;position:sticky;top:0;background:var(--card);z-index:2;padding-bottom:4px}
+.tbtns button{border:0;border-radius:10px;padding:6px 0;cursor:pointer;font-size:12px;font-weight:600}
+#center{position:relative;min-height:0;min-width:0;overflow:hidden;background:var(--lavs);border-radius:18px;display:grid;place-items:center}
+#view{position:relative;background:#fff;box-shadow:var(--sh);overflow:hidden}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none}
+#selbox{position:absolute;border:1.5px solid var(--lav);pointer-events:none;display:none;z-index:5}
+.hd{position:absolute;width:12px;height:12px;background:#fff;border:2px solid var(--lav);border-radius:3px;pointer-events:auto}
+.hd.rot{border-radius:50%;background:var(--lav)}
+#live{position:absolute;left:0;top:0;pointer-events:none;z-index:6;overflow:visible}
+#ering{position:absolute;border:1.6px solid var(--ink);background:rgba(255,255,255,.15);border-radius:50%;pointer-events:none;display:none;z-index:7}
+.sec{color:var(--sub);font-size:12px;margin:10px 0 6px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+aside input[type=range]{width:100%}
+aside select,aside input[type=text],#opts select,#opts input[type=text]{width:100%;border:1px solid var(--div);border-radius:10px;padding:6px 8px;background:#fff}
+.mini{border:0;background:var(--lavs);border-radius:9px;padding:5px 9px;cursor:pointer;font-weight:700}.mini.on{background:var(--lav);color:#fff}
+#hint{color:var(--sub);font-size:12px;line-height:1.7}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:10px 18px;opacity:0;transition:.3s;pointer-events:none;z-index:99;max-width:80vw}
+#toast.show{opacity:1}
+/* 播放模式 */
+#playui{display:none}
+body.play header,body.play #opts,body.play #thumbs,body.play #props{display:none}
+body.play #app{grid-template-rows:1fr}
+body.play main{grid-template-columns:1fr;padding:0}
+body.play #center{border-radius:0;background:#111}
+body.play #playui{display:block}
+#pnav{position:fixed;left:14px;bottom:14px;display:flex;gap:8px;z-index:40;opacity:.55}
+#pnav:hover{opacity:1}
+#pnav button,#pexit{border:0;border-radius:50%;width:44px;height:44px;font-size:18px;cursor:pointer;background:var(--card);box-shadow:var(--sh)}
+#pexit{position:fixed;right:12px;top:12px;width:34px;height:34px;font-size:14px;opacity:.45;z-index:40}#pexit:hover{opacity:1}
+#ptab{position:fixed;right:0;top:50%;transform:translate(0,-50%);z-index:41;border:0;background:var(--lav);color:#fff;width:22px;height:70px;border-radius:12px 0 0 12px;cursor:pointer}
+#ptools{position:fixed;right:0;top:50%;transform:translate(110%,-50%);transition:transform .3s;z-index:40;background:var(--card);border-radius:18px 0 0 18px;box-shadow:var(--sh);padding:10px;display:flex;flex-direction:column;gap:6px;width:170px}
+#ptools.open{transform:translate(-22px,-50%)}
+#ptools .tool{flex-direction:row;gap:8px;min-width:0}
+#ptools .tool em{font-size:13px;color:var(--ink)}#ptools .tool.on em{color:#fff}
+/* 列印（匯出 PDF） */
+#printarea{display:none}
+@media print{
+  body>*:not(#printarea){display:none!important}
+  html,body{overflow:visible;height:auto;background:#fff}
+  #printarea{display:block}
+  .pg{position:relative;page-break-after:always;overflow:hidden}
+}
+.txi[contenteditable=true]{cursor:text;user-select:text;-webkit-user-select:text;pointer-events:auto}
+@media(max-width:1000px){main{grid-template-columns:130px minmax(0,1fr)}#props{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo"><i>🖍</i><div><b>簡報白板化工具</b><small id="fname">純網頁版・備課用</small></div></div>
+    <div class="menu">
+      <button class="pill pk" id="bFile">📁 檔案 ▾</button>
+      <div class="pop" id="mFile">
+        <button id="mOpen">📂 開啟 PPTX／PDF／.mboard／圖片…</button>
+        <button id="mSave">💾 儲存為 .mboard（給桌機版匯入）</button>
+        <button id="mPdf">🖨 匯出 PDF（列印）</button>
+        <button id="mNew">🆕 新白板</button>
+      </div>
+    </div>
+    <button class="pill" id="bUndo" title="Ctrl+Z">↶ 復原</button>
+    <button class="pill" id="bRedo" title="Ctrl+Y">↷ 重做</button>
+    <div class="sep"></div>
+    <div class="tools" id="tools"></div>
+    <button class="pill mt" id="bPlay" style="padding:10px 18px">▶ 開始播放</button>
+  </header>
+  <div id="opts"></div>
+  <main>
+    <aside id="thumbs"></aside>
+    <section id="center"><div id="view"><div id="stage"></div></div></section>
+    <aside id="props"></aside>
+  </main>
+</div>
+<div id="playui">
+  <div id="pnav"><button id="pPrev">◀</button><button id="pNext">▶</button></div>
+  <button id="pexit" title="結束播放 (Esc)">✕</button>
+  <button id="ptab">‹</button>
+  <div id="ptools"></div>
+</div>
+<div id="printarea"></div>
+<div id="toast"></div>
+<input type="file" id="fileIn" accept=".pptx,.pdf,.mboard,.json,image/*" style="display:none">
+<input type="file" id="imgIn" accept="image/*" style="display:none">
+<script>
