@@ -1,0 +1,248 @@
+<Window x:Class="MacaronBoard.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="簡報白板化工具" Width="1440" Height="880" MinWidth="1240" MinHeight="620"
+        Background="{StaticResource Bg}" FontFamily="Microsoft JhengHei UI, Segoe UI"
+        UseLayoutRounding="True" Icon="app.ico"
+        PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing">
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 頂部列 -->
+        <Border x:Name="Header" Grid.Row="0" Margin="12,12,12,6" Padding="14,10" CornerRadius="18"
+                Background="{StaticResource Card}" Effect="{StaticResource Shadow}">
+            <DockPanel>
+                <Button x:Name="BtnPlay" DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="BtnPlay_Click" Margin="10,0,0,0"
+                        Background="{StaticResource Lav}" Foreground="White" Padding="20,9" ToolTip="從目前頁面開始播放 (F5)">
+                    <TextBlock Text="▶  開始播放" Foreground="White" FontSize="14" FontWeight="SemiBold"/>
+                </Button>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="BtnClass_Click" Background="{StaticResource Mint}" Padding="16,9" Margin="0,0,10,0" ToolTip="把頁面派送給學生的 iPad，並收回作業">
+                    <TextBlock Text="🏫  課堂" FontSize="14" FontWeight="SemiBold"/>
+                </Button>
+                <DockPanel LastChildFill="True">
+                    <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="17" Margin="0,0,10,0">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#FFC8DD" Offset="0"/>
+                                <GradientStop Color="#BDE0FE" Offset="0.55"/>
+                                <GradientStop Color="#B5EAD7" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <TextBlock Text="✎" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
+                    </Border>
+                    <StackPanel DockPanel.Dock="Left" Margin="0,0,16,0" VerticalAlignment="Center" MaxWidth="170">
+                        <TextBlock Text="簡報白板化工具" FontSize="16" FontWeight="Bold"/>
+                        <TextBlock x:Name="FileLabel" Text="未命名白板" FontSize="11.5" Foreground="{StaticResource Sub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    </StackPanel>
+                    <Button x:Name="FileBtn" DockPanel.Dock="Left" Style="{StaticResource Pill}" Background="{StaticResource Pink}" Click="FileBtn_Click" ToolTip="開啟、儲存檔案">📁  檔案  ▾</Button>
+                    <Border DockPanel.Dock="Left" Width="1" Background="{StaticResource Divider}" Margin="10,6"/>
+        
+        <Border x:Name="ToolBar" Margin="14,-4,0,-4" Padding="0"
+                Background="Transparent" VerticalAlignment="Center">
+            <ScrollViewer x:Name="ToolScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="ToolScroll_Wheel">
+                <StackPanel x:Name="ToolsPanel" Orientation="Horizontal"/>
+            </ScrollViewer>
+        </Border>
+                </DockPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 主要區域 -->
+        <Grid x:Name="MainArea" Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Button x:Name="LeftTab" Grid.Column="1" Style="{StaticResource Pill}" VerticalAlignment="Center" Margin="0,0,0,12" Padding="3,22" Background="{StaticResource Lav}" Foreground="White" Click="LeftTab_Click" ToolTip="收合／展開頁面清單">
+                <TextBlock x:Name="LeftArrow" Text="‹" FontSize="16" FontWeight="Bold" Foreground="White"/>
+            </Button>
+            <Button x:Name="RightTab" Grid.Column="3" Style="{StaticResource Pill}" VerticalAlignment="Center" Margin="0,0,0,12" Padding="3,22" Background="{StaticResource Lav}" Foreground="White" Click="RightTab_Click" ToolTip="收合／展開屬性面板">
+                <TextBlock x:Name="RightArrow" Text="›" FontSize="16" FontWeight="Bold" Foreground="White"/>
+            </Button>
+            <!-- 頁面縮圖 -->
+            <Border x:Name="ThumbCard" Grid.Column="0" Width="210" Margin="12,0,6,12" CornerRadius="18" ClipToBounds="True"
+                    Background="{StaticResource Card}" Effect="{StaticResource Shadow}">
+                <DockPanel Margin="8" Width="194" HorizontalAlignment="Left">
+                    <UniformGrid DockPanel.Dock="Bottom" Columns="3" Margin="0,8,0,0">
+                        <Button Style="{StaticResource Pill}" Background="{StaticResource Mint}" Click="BtnAddSlide_Click" Padding="2,7" Margin="2" ToolTip="在目前頁面後新增空白頁">＋新增</Button>
+                        <Button Style="{StaticResource Pill}" Background="{StaticResource Sky}" Click="BtnDupSlide_Click" Padding="2,7" Margin="2" ToolTip="複製目前頁面">⧉複製</Button>
+                        <Button Style="{StaticResource Pill}" Background="{StaticResource Pink}" Click="BtnDelSlide_Click" Padding="2,7" Margin="2" ToolTip="刪除目前頁面">🗑刪除</Button>
+                    </UniformGrid>
+                    <ListBox x:Name="SlideList" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch"
+                             ItemContainerStyle="{StaticResource ThumbItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="SlideList_SelectionChanged" AllowDrop="True"
+                             PreviewMouseLeftButtonDown="SlideList_PreviewMouseDown" PreviewMouseMove="SlideList_PreviewMouseMove" Drop="SlideList_Drop">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <Border CornerRadius="6" ClipToBounds="True" Background="White" BorderBrush="#EFE9F6" BorderThickness="1">
+                                        <Image Source="{Binding Thumb}" Stretch="Uniform" Height="{Binding ThumbH}"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" FontSize="12" Margin="0,3,0,0" Foreground="{StaticResource Sub}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- 舞台 -->
+            <Border x:Name="StageBorder" Grid.Column="2" Margin="0,0,0,12" CornerRadius="18" Background="#F1ECF9" ClipToBounds="True">
+                <Grid x:Name="StageGrid" SizeChanged="Stage_SizeChanged" ClipToBounds="True">
+                    <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="Transparent" PreviewMouseWheel="PageScroll_Wheel">
+                    <Grid x:Name="PageWrap" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="18">
+                        <Border x:Name="PageShadow" Background="White" Effect="{StaticResource Shadow}"/>
+                        <Grid x:Name="Page" Background="Transparent" Focusable="True" FocusVisualStyle="{x:Null}"
+                              MouseLeftButtonDown="Page_Down" MouseRightButtonDown="Page_Right" MouseMove="Page_Move" MouseLeftButtonUp="Page_Up" MouseLeave="Page_Leave">
+                            <Canvas x:Name="PageContent" ClipToBounds="True"/>
+                            <Canvas x:Name="InkLayer" IsHitTestVisible="False"/>
+                            <Canvas x:Name="Adorner" IsHitTestVisible="False"/>
+                            <Canvas x:Name="LinkLayer"/>
+                            <Canvas x:Name="EditLayer"/>
+                        </Grid>
+                    </Grid>
+                    </ScrollViewer>
+                    <Border x:Name="ZoomBar" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,18" Padding="6,4" CornerRadius="16" Background="#F8FFFFFF" Effect="{StaticResource Shadow}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource Pill}" Padding="9,3" Margin="0" Click="ZoomOut_Click" ToolTip="縮小 (Ctrl+滾輪／Ctrl+-)">－</Button>
+                            <TextBlock x:Name="ZoomText" Text="100%" Width="46" TextAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Sub}"/>
+                            <Button Style="{StaticResource Pill}" Padding="9,3" Margin="0" Click="ZoomIn_Click" ToolTip="放大 (Ctrl+滾輪／Ctrl++)">＋</Button>
+                            <Button Style="{StaticResource Pill}" Padding="9,3" Margin="6,0,0,0" Click="ZoomFit_Click" ToolTip="符合視窗 (Ctrl+0)">適合</Button>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 播放時的浮動工具列 -->
+                    <Border x:Name="PlayBar" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                            Margin="22,0,0,22" Padding="10,8" CornerRadius="22" Background="#F8FFFFFF" Opacity="0.42"
+                            Effect="{StaticResource Shadow}" MouseEnter="PlayBar_Enter" MouseLeave="PlayBar_Leave">
+                        <StackPanel x:Name="PlayPanel" Orientation="Horizontal"/>
+                    </Border>
+                    <Button x:Name="ExitPlayBtn" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,14,0"
+                            Style="{StaticResource Swatch}" Width="30" Height="30" Background="#F8FFFFFF" Opacity="0.45" Click="ExitPlayBtn_Click" ToolTip="結束播放 (Esc)"
+                            MouseEnter="ExitPlayBtn_Enter" MouseLeave="ExitPlayBtn_Leave">
+                        <TextBlock Text="✕" FontSize="13" FontWeight="Bold" Foreground="#FF4A4458" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Button>
+                    <Grid x:Name="PlayTools" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Grid.RenderTransform><TranslateTransform x:Name="ToolsShift"/></Grid.RenderTransform>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Button x:Name="ToolsTab" Grid.Column="0" Style="{StaticResource Pill}" VerticalAlignment="Center" Margin="0" Padding="3,22"
+                                Background="{StaticResource Lav}" Click="ToolsTab_Click" ToolTip="展開／收合畫筆工具列">
+                            <TextBlock x:Name="ToolsArrow" Text="‹" FontSize="16" FontWeight="Bold" Foreground="White"/>
+                        </Button>
+                        <Border x:Name="ToolsCard" Grid.Column="1" Padding="10" CornerRadius="18,0,0,18" Background="#F8FFFFFF" Effect="{StaticResource Shadow}">
+                            <StackPanel x:Name="PlayToolsPanel"/>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- 屬性面板 -->
+            <Border x:Name="PropsCard" Grid.Column="4" Width="262" Margin="6,0,12,12" CornerRadius="18" ClipToBounds="True"
+                    Background="{StaticResource Card}" Effect="{StaticResource Shadow}">
+                <ScrollViewer Width="262" HorizontalAlignment="Left" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="16,14,12,14">
+                        <TextBlock Text="頁面背景" Style="{StaticResource H}"/>
+                        <WrapPanel x:Name="BgSwatches" Margin="-3,6,0,16"/>
+
+                        <TextBlock x:Name="NoSelHint" TextWrapping="Wrap" Foreground="{StaticResource Sub}" LineHeight="20"
+                                   Text="點選頁面上的物件，就能在這裡調整顏色、文字與排列。&#10;&#10;雙擊文字或圖形可以直接編輯文字。"/>
+
+                        <StackPanel x:Name="ObjPanel" Visibility="Collapsed">
+                            <StackPanel x:Name="MathSec" Margin="0,0,0,14" Visibility="Collapsed"/>
+                            <StackPanel x:Name="LinkSec" Margin="0,0,0,14">
+                                <TextBlock Text="🔗 超連結" Style="{StaticResource H}"/>
+                                <TextBox x:Name="LinkBox" Margin="0,6,0,0" Padding="6,5" ToolTip="輸入網址（例如 https://…）；播放時拉動或點到此物件，右上角會浮出可點擊的小圖示" LostFocus="LinkBox_Commit" KeyDown="LinkBox_Key"/>
+                                <TextBlock Text="播放時不會直接跳轉，只在物件右上角浮出 🔗 小圖示。" FontSize="11" Foreground="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <StackPanel x:Name="FillSec" Margin="0,0,0,14">
+                                <TextBlock Text="填色" Style="{StaticResource H}"/>
+                                <WrapPanel x:Name="FillSwatches" Margin="-3,6,0,0"/>
+                            </StackPanel>
+                            <StackPanel x:Name="StrokeSec" Margin="0,0,0,14">
+                                <TextBlock Text="線條" Style="{StaticResource H}"/>
+                                <WrapPanel x:Name="StrokeSwatches" Margin="-3,6,0,0"/>
+                                <Slider x:Name="StrokeSlider" Minimum="0" Maximum="16" Margin="0,6,0,0" ValueChanged="StrokeSlider_Changed" ToolTip="線條粗細"/>
+                            </StackPanel>
+                            <StackPanel x:Name="TextSec" Margin="0,0,0,14">
+                                <TextBlock Text="文字" Style="{StaticResource H}"/>
+                                <ComboBox x:Name="FontBox" Margin="0,6,0,8" MaxDropDownHeight="340" SelectionChanged="FontBox_Changed" ToolTip="字型（顯示系統已安裝的字型）">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding Display}" FontFamily="{Binding Family}" FontSize="15" Margin="2,2"/></DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <WrapPanel x:Name="TextSwatches" Margin="-3,6,0,8"/>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Style="{StaticResource Pill}" Margin="0,0,3,0" Padding="4,6" Click="BtnFontSmaller_Click" ToolTip="縮小文字">A−</Button>
+                                    <TextBlock Grid.Column="1" x:Name="SizeLabel" Text="28" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                    <Button Grid.Column="2" Style="{StaticResource Pill}" Margin="3,0,0,0" Padding="4,6" Click="BtnFontBigger_Click" ToolTip="放大文字">A＋</Button>
+                                </Grid>
+                                <UniformGrid Columns="5">
+                                    <Button Style="{StaticResource Pill}" Margin="0,0,3,0" Padding="4,6" Click="BtnBold_Click" ToolTip="粗體"><TextBlock Text="B" FontWeight="Black"/></Button>
+                                    <Button Style="{StaticResource Pill}" Margin="0,0,3,0" Padding="4,6" Click="BtnItalic_Click" ToolTip="斜體"><TextBlock Text="I" FontStyle="Italic" FontWeight="Bold"/></Button>
+                                    <Button Style="{StaticResource Pill}" Margin="0,0,3,0" Padding="4,6" Click="BtnAlignL_Click" ToolTip="靠左">⯇</Button>
+                                    <Button Style="{StaticResource Pill}" Margin="0,0,3,0" Padding="4,6" Click="BtnAlignC_Click" ToolTip="置中">≡</Button>
+                                    <Button Style="{StaticResource Pill}" Margin="0,0,0,0" Padding="4,6" Click="BtnAlignR_Click" ToolTip="靠右">⯈</Button>
+                                </UniformGrid>
+                            </StackPanel>
+                            <TextBlock Text="排列" Style="{StaticResource H}"/>
+                            <UniformGrid Columns="2" Margin="-3,6,-3,0">
+                                <Button Style="{StaticResource Pill}" Background="{StaticResource Sky}" Margin="3" Padding="6,7" Click="BtnFront_Click">移到最上</Button>
+                                <Button Style="{StaticResource Pill}" Background="{StaticResource Lemon}" Margin="3" Padding="6,7" Click="BtnBack_Click">移到最下</Button>
+                            </UniformGrid>
+                            <Button Style="{StaticResource Pill}" Background="{StaticResource Pink}" Margin="0,4,0,0" Padding="6,8" Click="BtnDelete_Click" ToolTip="Delete">🗑  刪除物件</Button>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+        <TextBlock x:Name="Credit" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-1" FontSize="10" Foreground="{StaticResource Sub}" IsHitTestVisible="True">
+            <Run Text="Made by "/><Hyperlink NavigateUri="https://kentxchang.blogspot.tw" RequestNavigate="Link_Navigate" Foreground="{StaticResource Sub}">阿剛老師</Hyperlink><Run Text="　｜　"/><Hyperlink NavigateUri="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" RequestNavigate="Link_Navigate" Foreground="{StaticResource Sub}">CC BY-NC-SA 4.0</Hyperlink><Run Text=" 授權：需標示作者、僅限非商業使用、改作須以相同方式分享"/>
+        </TextBlock>
+        <Border x:Name="ClassHost" Grid.Row="2" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0" CornerRadius="0" ClipToBounds="True"
+                Background="{StaticResource Bg}" Effect="{StaticResource Shadow}">
+            <Border.RenderTransform><TranslateTransform x:Name="ClassShift"/></Border.RenderTransform>
+        </Border>
+        <Popup x:Name="FilePopup" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Slide" Placement="Bottom">
+            <Border Margin="12" Padding="8" CornerRadius="16" Background="White" Effect="{StaticResource Shadow}">
+                <StackPanel Width="190">
+                    <Button Style="{StaticResource Pill}" Background="{StaticResource Pink}" Margin="0,3" HorizontalContentAlignment="Left" Click="BtnOpenPptx_Click" ToolTip="Ctrl+O">📂  開啟 PPTX／PDF</Button>
+                    <Button Style="{StaticResource Pill}" Background="{StaticResource Mint}" Margin="0,3" Click="BtnOpenProj_Click">🗂  開啟專案</Button>
+                    <Button Style="{StaticResource Pill}" Background="{StaticResource Lemon}" Margin="0,3" Click="BtnSave_Click" ToolTip="Ctrl+S">💾  儲存專案</Button>
+                    <Button Style="{StaticResource Pill}" Background="{StaticResource Sky}" Margin="0,3" Click="BtnNew_Click" ToolTip="建立空白白板">＋  新白板</Button>
+                    <Button Style="{StaticResource Pill}" Background="{StaticResource Peach}" Margin="0,3" Click="BtnExport_Click" ToolTip="把所有頁面匯出成 PDF">📄  匯出 PDF</Button>
+                </StackPanel>
+            </Border>
+        </Popup>
+        <Popup x:Name="EraserPopup" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Slide" Placement="Bottom">
+            <Border Margin="12" Padding="12" CornerRadius="16" Background="White" Effect="{StaticResource Shadow}">
+                <StackPanel Width="210">
+                    <StackPanel x:Name="EraserModes" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="粗細" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource Sub}" FontSize="12"/>
+                        <Slider Minimum="6" Maximum="80" Value="16" VerticalAlignment="Center" ValueChanged="EraserSize_Changed"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+        <Popup x:Name="PenPopup" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Slide" Placement="Bottom">
+            <Border Margin="12" Padding="12" CornerRadius="16" Background="White" Effect="{StaticResource Shadow}">
+                <StackPanel Width="226">
+                    <WrapPanel x:Name="PenSwatches"/>
+                    <DockPanel Margin="4,8,0,0">
+                        <TextBlock DockPanel.Dock="Left" Text="粗細" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource Sub}" FontSize="12"/>
+                        <Slider x:Name="PenSize" Minimum="2" Maximum="24" Value="5" VerticalAlignment="Center" ValueChanged="PenSize_Changed"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</Window>
