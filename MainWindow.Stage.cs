@@ -865,6 +865,7 @@ public partial class MainWindow
         SetTool(Tool.Select);
         playLabel.Text = $"{deck.Slides.IndexOf(cur) + 1} / {deck.Slides.Count}";
         UpdateZoom();
+        OnPageRebuilt();
         Page.Focus();
     }
 
