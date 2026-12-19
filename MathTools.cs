@@ -78,6 +78,15 @@ public static class MathTools
 
     public static MathDef? Find(string id) => Catalog.FirstOrDefault(c => c.Id == id);
 
+    /// <summary>呼叫 mathtools.js 的複合圖形函式（MT.comp.*）。</summary>
+    public static JsonElement Comp(string fn, params object[] args)
+    {
+        var json = E().Evaluate($"MT.compJson({JsonSerializer.Serialize(fn)},{JsonSerializer.Serialize(JsonSerializer.Serialize(args, JO))})").AsString();
+        return JsonDocument.Parse(json).RootElement;
+    }
+
+    public static List<Item> Items(JsonElement array) => array.EnumerateArray().Select(e => e.Deserialize<Item>(JO)!).ToList();
+
     public static MathResult? Make(string id, string paramsJson)
     {
         var eg = E();
@@ -140,7 +149,7 @@ public static class MathTools
             enc.Frames.Add(BitmapFrame.Create(bmp));
             using var ms = new MemoryStream();
             enc.Save(ms);
-            var merged = new Item { X = x0, Y = y0, W = w, H = h, Fill = new FillSpec { Image = ms.ToArray() }, Locked = mem[0].Locked, Tag = mem[0].Tag };
+            var merged = new Item { X = x0, Y = y0, W = w, H = h, Fill = new FillSpec { Image = ms.ToArray() }, Locked = mem[0].Locked, Tag = mem[0].Tag, Grp = mem[0].Grp };
             int at = sl.Items.IndexOf(mem[0]);
             foreach (var m in mem) sl.Items.Remove(m);
             sl.Items.Insert(Math.Min(at, sl.Items.Count), merged);

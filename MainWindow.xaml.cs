@@ -150,6 +150,7 @@ public partial class MainWindow : Window
         burstTimer.Tick += (_, _) => EndBurst();
         LoadDeck(new Deck { Slides = { Deck.BlankSlide() } }, null, "未命名白板");
         SetTool(Tool.Select);
+        StartAutoSave();
         var args = Environment.GetCommandLineArgs();
         if (args.Length > 1 && File.Exists(args[1])) Loaded += (_, _) => OpenPath(args[1]);
     }
@@ -178,7 +179,7 @@ public partial class MainWindow : Window
     {
         var b = new Button
         {
-            Style = (Style)FindResource("Pill"), Background = Brushes.Transparent, Padding = new Thickness(10, 6, 10, 6), ToolTip = tip,
+            Style = (Style)FindResource("Pill"), Background = Brushes.Transparent, Padding = new Thickness(5, 6, 5, 6), Margin = new Thickness(1, 0, 1, 0), ToolTip = tip,
             Content = new StackPanel
             {
                 Children =
@@ -236,6 +237,7 @@ public partial class MainWindow : Window
     void BuildToolbar()
     {
         var p = ToolsPanel.Children;
+        SizeChanged += (_, _) => TitleBlock.Visibility = ActualWidth < 1500 ? Visibility.Collapsed : Visibility.Visible;   // 窄視窗讓位給工具列（檔名在視窗標題仍看得到）
         p.Add(MakeActionButton("↶", "復原", "復原 (Ctrl+Z)", Undo));
         p.Add(MakeActionButton("↷", "重做", "重做 (Ctrl+Y)", Redo));
         p.Add(new Border { Width = 1, Background = (Brush)FindResource("Divider"), Margin = new Thickness(6, 4, 6, 4) });
@@ -253,6 +255,8 @@ public partial class MainWindow : Window
         p.Add(MakeActionButton("◐", "圓形遮罩", "插入圓形遮罩（聚光燈）：圓內清楚，圓外變暗", InsertMask));
         mathBtn = MakeActionButton("📐", "教學工具箱", "量角器、尺、分數教具、圖表…", ToggleMathPanel);
         p.Add(mathBtn);
+        p.Add(MakeActionButton("▦", "拼圖格線", "顯示公分格線並自動吸附，拼好後可合併成複合圖形出面積題", ToggleGrid));
+        p.Add(MakeActionButton("📝", "快速出題", "一行一個，做成排序題或文字框", ShowQuickDialog));
     }
 
     void BuildPlayBar()
@@ -269,6 +273,9 @@ public partial class MainWindow : Window
         playLabel = new TextBlock { Text = "1 / 1", MinWidth = 54, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
         PlayPanel.Children.Add(playLabel);
         PlayPanel.Children.Add(Mk("▶", (Brush)FindResource("LavSoft"), () => GoSlide(1), "下一頁"));
+
+        PlayPanel.Children.Add(Mk("⏱", (Brush)FindResource("Lemon"), ToggleTimer, "倒數計時器", new Thickness(10, 0, 0, 0)));
+        PlayPanel.Children.Add(Mk("🗳 投票", (Brush)FindResource("Mint"), TogglePlayPoll, "學生 iPad 作答，頁面照樣顯示", new Thickness(6, 0, 0, 0)));
 
         var tp = PlayToolsPanel.Children;
         var gap = new Thickness(0, 3, 0, 3);
@@ -388,6 +395,7 @@ public partial class MainWindow : Window
     void Dirty(bool merge = false)
     {
         modified = true;
+        changes++;
         UpdateTitle();
         thumbTimer.Stop();
         thumbTimer.Start();
@@ -422,6 +430,7 @@ public partial class MainWindow : Window
         ShowSlide(idx < 0 ? 0 : idx);
         _ = BuildThumbsAsync(deck);
         modified = true;
+        changes++;
         UpdateTitle();
     }
 
@@ -464,6 +473,7 @@ public partial class MainWindow : Window
         CommitEdit();
         if (!ConfirmDiscard()) { e.Cancel = true; return; }
         classSrv?.Stop();
+        DropAutoSave();
     }
 
     void BtnOpenPptx_Click(object s, RoutedEventArgs e)
@@ -530,6 +540,7 @@ public partial class MainWindow : Window
         projPath = path;
         docName = FileLabelOf(path);
         modified = false;
+        DropAutoSave();
         UpdateTitle();
         return true;
     }
@@ -708,6 +719,7 @@ public partial class MainWindow : Window
         sel.Stroke = hex;
         if (hex != null && sel.StrokeW <= 0) sel.StrokeW = 3;
         Changed(sel);
+        BuildDashRow(sel);
     }
 
     void StrokeSlider_Changed(object s, RoutedPropertyChangedEventArgs<double> e)
@@ -715,6 +727,7 @@ public partial class MainWindow : Window
         if (uiSync || sel == null) return;
         sel.StrokeW = e.NewValue;
         if (sel.Stroke == null && e.NewValue > 0) sel.Stroke = "#FF4A4458";
+        BuildDashRow(sel);
         Refresh(sel);
         Dirty(true);
     }
@@ -751,16 +764,29 @@ public partial class MainWindow : Window
         ForRuns(r => r.Italic = v);
     }
 
-    void SetAlign(string a) { if (sel != null) { sel.Align = a; Changed(sel); } }
-    void BtnAlignL_Click(object s, RoutedEventArgs e) => SetAlign("l");
-    void BtnAlignC_Click(object s, RoutedEventArgs e) => SetAlign("ctr");
-    void BtnAlignR_Click(object s, RoutedEventArgs e) => SetAlign("r");
+    // 對齊按鈕（單選在「文字」區，多選在最上方）
+    UIElement AlignRow(List<Item> items)
+    {
+        var row = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+        foreach (var (name, a) in new[] { ("靠左", "l"), ("置中", "ctr"), ("靠右", "r") })
+        {
+            var b = new Button { Style = (Style)FindResource("Pill"), Background = (Brush)FindResource(items.All(i => i.Align == a) ? "Lav" : "LavSoft"), Content = name, Margin = new Thickness(0, 0, 3, 0), Padding = new Thickness(4, 6, 4, 6) };
+            b.Click += (_, _) =>
+            {
+                CommitEdit();
+                foreach (var i in items) { i.Align = a; Refresh(i); }
+                Dirty();
+                UpdatePanel();
+            };
+            row.Children.Add(b);
+        }
+        return row;
+    }
 
     void BtnFront_Click(object s, RoutedEventArgs e)
     {
         if (sel == null || cur == null) return;
-        cur.Items.Remove(sel);
-        cur.Items.Add(sel);
+        foreach (var m in GroupOf(sel).OrderBy(cur.Items.IndexOf).ToList()) { cur.Items.Remove(m); cur.Items.Add(m); }
         RebuildPage();
         Dirty();
     }
@@ -768,8 +794,8 @@ public partial class MainWindow : Window
     void BtnBack_Click(object s, RoutedEventArgs e)
     {
         if (sel == null || cur == null) return;
-        cur.Items.Remove(sel);
-        cur.Items.Insert(0, sel);
+        int at = 0;
+        foreach (var m in GroupOf(sel).OrderBy(cur.Items.IndexOf).ToList()) { cur.Items.Remove(m); cur.Items.Insert(at++, m); }
         RebuildPage();
         Dirty();
     }
@@ -781,6 +807,8 @@ public partial class MainWindow : Window
         bool has = sel != null && !playing;
         ObjPanel.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         NoSelHint.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
+        BuildGroupBar(has);
+        BuildCompoundBar(has);
         if (!has) return;
         var it = sel!;
         FillSec.Visibility = it.Kind == Kind.Shape && it.Fill?.Image == null ? Visibility.Visible : Visibility.Collapsed;
@@ -792,8 +820,36 @@ public partial class MainWindow : Window
         var fn = (it.Runs.FirstOrDefault()?.Font ?? "Microsoft JhengHei UI").Split(',')[0].Trim();
         FontBox.SelectedItem = fontItems.FirstOrDefault(f => f.Name.Equals(fn, StringComparison.OrdinalIgnoreCase) || f.Display.Equals(fn, StringComparison.OrdinalIgnoreCase));
         StrokeSlider.Value = it.StrokeW;
+        BuildDashRow(it);
         uiSync = false;
         SizeLabel.Text = it.Runs.Count > 0 ? Math.Round(it.Runs.First().Size * 0.75).ToString() : "—";
+        AlignHost.Content = AlignRow(new() { it });
+        // 有文字的物件把「文字」區移到上面，不用捲動
+        var sections = (Panel)TextSec.Parent;
+        sections.Children.Remove(TextSec);
+        sections.Children.Insert(sections.Children.IndexOf(it.Runs.Any(r => r.Text.Length > 0) ? FillSec : StrokeSec) + (it.Runs.Any(r => r.Text.Length > 0) ? 0 : 1), TextSec);
+        LinkSec.Visibility = multi.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
+        if (multi.Count > 1) FillSec.Visibility = StrokeSec.Visibility = TextSec.Visibility = MathSec.Visibility = Visibility.Collapsed;   // 多選：只做整批操作
+    }
+
+    // 直線、箭頭、圖形外框的線條樣式
+    static bool CanDash(Item i) => i.Kind == Kind.Line || (i.Kind == Kind.Shape && i.Stroke != null && i.StrokeW > 0);
+
+    void BuildDashRow(Item it)
+    {
+        DashRow.Children.Clear();
+        if (!CanDash(it)) return;
+        foreach (var (name, dash) in new[] { ("── 實線", "solid"), ("╌╌ 虛線", "dash"), ("┈┈ 點線", "dot") })
+        {
+            var b = new Button { Style = (Style)FindResource("Pill"), Background = (Brush)FindResource(it.Dash == dash ? "Lav" : "LavSoft"), Content = name, Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(10, 5, 10, 5) };
+            b.Click += (_, _) =>
+            {
+                foreach (var line in GroupOf(it).Where(i => CanDash(i) && !IsDim(i) && i.Kind == it.Kind)) { line.Dash = dash; Refresh(line); }
+                Dirty();
+                BuildDashRow(it);
+            };
+            DashRow.Children.Add(b);
+        }
     }
 
     // ================= 插入圖片 =================
@@ -870,6 +926,7 @@ public partial class MainWindow : Window
         else if (ctrl && (e.Key == Key.OemPlus || e.Key == Key.Add)) { ZoomIn_Click(s, e); e.Handled = true; }
         else if (ctrl && (e.Key == Key.OemMinus || e.Key == Key.Subtract)) { ZoomOut_Click(s, e); e.Handled = true; }
         else if (ctrl && (e.Key == Key.D0 || e.Key == Key.NumPad0)) { ZoomFit_Click(s, e); e.Handled = true; }
+        else if (ctrl && e.Key == Key.G) { if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) Ungroup(); else GroupSelected(); e.Handled = true; }
         else if (e.Key == Key.Delete && sel != null) { DeleteSelected(); e.Handled = true; }
         else if (e.Key == Key.Escape) { if (tool != Tool.Select) SetTool(Tool.Select); else Select(null); e.Handled = true; }
         else if ((e.Key == Key.Enter || e.Key == Key.F2) && sel != null && CanText(sel)) { BeginEdit(sel); e.Handled = true; }

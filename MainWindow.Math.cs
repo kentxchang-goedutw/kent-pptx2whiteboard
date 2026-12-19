@@ -13,6 +13,8 @@ public partial class MainWindow
     Button? mathBtn;
     Popup? mathPop;
     StackPanel? mathBody;
+    WrapPanel? mathTabs;
+    string? mathCat;
 
     void ToggleMathPanel()
     {
@@ -20,14 +22,21 @@ public partial class MainWindow
         if (mathPop == null)
         {
             var search = new TextBox { Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(8, 6, 8, 6), ToolTip = "搜尋工具（例如：量角器、分數、時鐘）" };
-            mathBody = new StackPanel();
+            mathBody = new StackPanel { MinHeight = 250 };
+            mathTabs = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+            foreach (var cat in MathTools.Catalog.Select(t => t.Cat).Distinct())
+            {
+                var tab = new Button { Style = (Style)FindResource("Pill"), Content = cat, Tag = cat, FontSize = 12.5, Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(10, 5, 10, 5) };
+                tab.Click += (_, _) => { mathCat = cat; search.Text = ""; FillMathPanel(""); };
+                mathTabs.Children.Add(tab);
+            }
             search.TextChanged += (_, _) => FillMathPanel(search.Text.Trim());
             var root = new Border
             {
                 Background = (Brush)FindResource("Card"), CornerRadius = new CornerRadius(16), Padding = new Thickness(12), Width = 560, Margin = new Thickness(10),
                 Effect = (System.Windows.Media.Effects.Effect)FindResource("Shadow"),
-                Child = new StackPanel { Children = { new TextBlock { Text = "📐 教學工具箱　點一下插入頁面中央（⚙ 表示互動類，派送給學生時會變成圖片）", FontSize = 12, Foreground = (Brush)FindResource("Sub"), Margin = new Thickness(0, 0, 0, 6) }, search,
-                    new ScrollViewer { MaxHeight = 460, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = mathBody } } }
+                Child = new StackPanel { Children = { new TextBlock { Text = "📐 教學工具箱　點一下插入頁面中央（⚙ 表示互動類，派送給學生時會變成圖片）", FontSize = 12, Foreground = (Brush)FindResource("Sub"), Margin = new Thickness(0, 0, 0, 6) }, search, mathTabs,
+                    new ScrollViewer { MaxHeight = 460, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = mathBody } } }   // 捲軸只在搜尋結果很多時才出現
             };
             mathPop = new Popup { Child = root, StaysOpen = false, AllowsTransparency = true, PlacementTarget = mathBtn, Placement = PlacementMode.Bottom };
             FillMathPanel("");
@@ -40,18 +49,14 @@ public partial class MainWindow
     void FillMathPanel(string q)
     {
         mathBody!.Children.Clear();
-        string last = "";
-        WrapPanel? wp = null;
+        mathCat ??= MathTools.Catalog[0].Cat;
+        foreach (Button tab in mathTabs!.Children)   // 搜尋中跨分類顯示，分頁不標示選取
+            tab.Background = (Brush)FindResource(q.Length == 0 && (string)tab.Tag == mathCat ? "Lav" : "LavSoft");
+        var wp = new WrapPanel();
+        mathBody.Children.Add(wp);
         foreach (var t in MathTools.Catalog)
         {
-            if (q.Length > 0 && !(t.Name + t.Cat + t.Desc).Contains(q)) continue;
-            if (t.Cat != last)
-            {
-                last = t.Cat;
-                mathBody.Children.Add(new TextBlock { Text = t.Cat, Style = (Style)FindResource("H"), Margin = new Thickness(0, 8, 0, 4) });
-                wp = new WrapPanel();
-                mathBody.Children.Add(wp);
-            }
+            if (q.Length > 0 ? !(t.Name + t.Cat + t.Desc).Contains(q) : t.Cat != mathCat) continue;
             var b = new Button
             {
                 Style = (Style)FindResource("Pill"), Background = (Brush)FindResource("LavSoft"), Width = 100, Margin = new Thickness(3), Padding = new Thickness(4, 8, 4, 8), ToolTip = t.Desc,
@@ -66,7 +71,7 @@ public partial class MainWindow
             };
             var id = t.Id;
             b.Click += (_, _) => { mathPop!.IsOpen = false; InsertMath(id); };
-            wp!.Children.Add(b);
+            wp.Children.Add(b);
         }
     }
 
@@ -79,6 +84,13 @@ public partial class MainWindow
         {
             it.X += x; it.Y += y; it.Tag = tag; it.Locked = locked || it.Locked;
             if (def.Mode != "pieces") it.Grp = inst;
+        }
+        if (gridOn && id is "shapes" or "freetri" or "freetrap" or "freequad")
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(res.ParamsJson);
+            var fitted = MathTools.Items(MathTools.Comp("fit", res.Items, cm, doc.RootElement.TryGetProperty("kind", out var kind) ? kind.GetString()! : "rect"));
+            for (int i = 0; i < res.Items.Count; i++)
+                (res.Items[i].X, res.Items[i].Y, res.Items[i].W, res.Items[i].H) = (fitted[i].X, fitted[i].Y, fitted[i].W, fitted[i].H);
         }
         return res.Items;
     }
@@ -100,12 +112,14 @@ public partial class MainWindow
     void RegenMath(Item s, string paramsJson)
     {
         if (cur == null || MathTools.Parse(s.Tag) is not { } t) return;
-        var mem = cur.Items.Where(i => MathTools.Parse(i.Tag) is { } q && q.Inst == t.Inst && i.Grp == s.Grp).ToList();
+        var mem = cur.Items.Where(i => MathTools.Parse(i.Tag) is { } q && q.Inst == t.Inst).ToList();
+        var grp = s.Grp;
         double x0 = mem.Min(i => i.X), y0 = mem.Min(i => i.Y);
         bool locked = s.Locked && MathTools.Find(t.Id)?.Mode != "pieces";
         int at = cur.Items.IndexOf(mem[0]);
         foreach (var m in mem) cur.Items.Remove(m);
         var items = PlaceMath(t.Id, paramsJson, x0, y0, t.Inst, locked, out _);
+        if (grp != null && grp != t.Inst) foreach (var i in items) i.Grp = grp;   // 保留老師自己組的群組
         cur.Items.InsertRange(Math.Min(at, cur.Items.Count), items);
         if (t.Id == "symmetry") SymRemirror(t.Inst);
         RebuildPage();
@@ -122,7 +136,7 @@ public partial class MainWindow
         if (cur == null) return new();
         foreach (var i in cur.Items)
         {
-            if (MathTools.Parse(i.Tag) is not { Id: "symmetry" } t || i.Grp != t.Inst) continue;
+            if (MathTools.Parse(i.Tag) is not { Id: "symmetry" } t || i.Grp == null) continue;
             if (res.TryGetValue(t.Inst, out var old) && old.Board.W * old.Board.H >= i.W * i.H) continue;
             using var d = JsonDocument.Parse(t.Params);
             string Get(string k, string def) => d.RootElement.TryGetProperty(k, out var v) ? v.GetString() ?? def : def;
@@ -223,6 +237,7 @@ public partial class MainWindow
                 bool isText = p.T == "text";
                 var tb = new TextBox { Text = cur0.ValueKind == JsonValueKind.String ? cur0.GetString() : cur0.ToString(), Padding = new Thickness(6, 4, 6, 4) };
                 string orig = tb.Text;
+                if (orig.Contains('\n')) { tb.AcceptsReturn = true; tb.TextWrapping = TextWrapping.Wrap; }
                 void Commit()
                 {
                     if (tb.Text == orig) return;

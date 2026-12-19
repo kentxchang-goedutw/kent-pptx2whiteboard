@@ -68,7 +68,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Grid>
-                            <Border x:Name="bd" Background="Transparent" CornerRadius="12" Padding="10,6" MinWidth="48">
+                            <Border x:Name="bd" Background="Transparent" CornerRadius="12" Padding="6,6" MinWidth="42">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <Border x:Name="hv" CornerRadius="12" Background="#10000000" Opacity="0" IsHitTestVisible="False"/>

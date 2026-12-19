@@ -9,7 +9,7 @@ namespace MacaronBoard;
 
 public partial class MainWindow
 {
-    enum Drag { None, Move, Resize, Rotate, Create, Ink, Erase }
+    enum Drag { None, Move, Resize, Rotate, Create, Ink, Erase, Band, Vertex }
 
     readonly Canvas itemLayer = new() { IsHitTestVisible = false };
     readonly Dictionary<Item, Grid> hosts = new();
@@ -50,6 +50,7 @@ public partial class MainWindow
         CommitEdit();
         cur = deck.Slides[i];
         sel = null;
+        multi.Clear();
         suppressList = true;
         SlideList.SelectedIndex = i;
         SlideList.ScrollIntoView(SlideList.SelectedItem);
@@ -138,41 +139,48 @@ public partial class MainWindow
         if (cur == null || drag != Drag.None || editBox != null) return;
         var hit = HitTest(e.GetPosition(Page));
         if (hit == null) return;
-        Select(hit);
+        if (!multi.Contains(hit)) Select(hit);
         MenuItem Mk(string text, Action act) { var mi = new MenuItem { Header = text }; mi.Click += (_, _) => act(); return mi; }
         var m = new ContextMenu { PlacementTarget = Page };
         if (!playing) m.Items.Add(Mk("⧉ 複製物件", DuplicateSelected));
+        m.Items.Add(Mk("🖼 下載 PNG 去背圖", DownloadPng));
         m.Items.Add(Mk(hit.Locked ? "🔓 解除鎖定" : "🔒 鎖定（不可移動）", () => { foreach (var i in GroupOf(hit)) i.Locked = !hit.Locked; UpdateAdorner(); Dirty(); }));
-        if (hit.Grp != null) m.Items.Add(Mk("✂ 拆開成單筆物件", () => { foreach (var i in GroupOf(hit)) i.Grp = null; UpdateAdorner(); Dirty(); }));
+        if (!playing && multi.Count > 1) m.Items.Add(Mk("🔗 組成群組 (Ctrl+G)", GroupSelected));
+        if (!playing && IsDim(hit)) m.Items.Add(Mk("🗑 刪除這個標示", () => { cur.Items.Remove(hit); RebuildPage(); Select(null); Dirty(); }));
+        if (GroupOf(hit).Any(i => i.Grp != null)) m.Items.Add(Mk(hit.Grp != null && multi.Count == 0 ? "✂ 拆開成單筆物件" : "✂ 拆開群組", Ungroup));
         if (!playing) { m.Items.Add(new Separator()); m.Items.Add(Mk("🗑 刪除", DeleteSelected)); }
         m.IsOpen = true;
         e.Handled = true;
     }
 
-    IEnumerable<Item> GroupOf(Item it) => it.Grp == null ? new[] { it } : cur!.Items.Where(i => i.Grp == it.Grp).ToList();
+    IEnumerable<Item> GroupOf(Item it) => multi.Contains(it) ? multi.Where(cur!.Items.Contains).ToList() : it.Grp == null ? new[] { it } : cur!.Items.Where(i => i.Grp == it.Grp).ToList();
 
     void DuplicateSelected()
     {
         if (sel == null || cur == null) return;
         CommitEdit();
         var src = GroupOf(sel).ToList();
-        string? g = sel.Grp == null ? null : Guid.NewGuid().ToString("N");
-        var newInst = Guid.NewGuid().ToString("N")[..8];
+        var map = new Dictionary<string, string>();   // 舊的群組／工具代號 → 新代號
+        string Map(string k) => map.TryGetValue(k, out var v) ? v : map[k] = Guid.NewGuid().ToString("N")[..8];
+        var copies = new List<Item>();
         Item? last = null;
         foreach (var i in src)
         {
-            var c = i.Clone(); c.X += 24; c.Y += 24; c.Grp = g; c.Locked = false; c.Tag = MathTools.WithInst(c.Tag, newInst);
+            var c = i.Clone(); c.X += 24; c.Y += 24; c.Grp = i.Grp == null ? null : Map(i.Grp); c.Locked = i.Zone != null;
+            if (MathTools.Parse(c.Tag) is { } t) c.Tag = MathTools.WithInst(c.Tag, Map(t.Inst));
+            copies.Add(c);
             cur.Items.Add(c);
             var h = Visuals.Build(c); hosts[c] = h; itemLayer.Children.Add(h);
             if (ReferenceEquals(i, sel)) last = c;
         }
-        Select(last);
+        if (multi.Count > 1) SelectMany(copies); else Select(last);
         Dirty();
     }
 
     // ================= 選取與外框 =================
     void Select(Item? it)
     {
+        multi.Clear();
         sel = it;
         UpdateAdorner();
         UpdatePanel();
@@ -202,10 +210,28 @@ public partial class MainWindow
     void UpdateAdorner()
     {
         Adorner.Children.Clear();
-        if (playing || sel == null || tool != Tool.Select || editBox != null) return;
+        if (playing || sel == null || tool != Tool.Select || editBox != null || cur?.Items.Contains(sel) != true) return;
         var it = sel;
         double z = zoom;
-        if (it.Grp != null || it.Locked)
+        if (FreeShape() is { } tri)
+        {
+            double d = 14 / z;
+            foreach (var v in Vertices(tri))
+            {
+                var dot = new Ellipse { Width = d, Height = d, Fill = Brushes.White, Stroke = LavBrush, StrokeThickness = 3 / z };
+                Canvas.SetLeft(dot, v.X - d / 2); Canvas.SetTop(dot, v.Y - d / 2);
+                Adorner.Children.Add(dot);
+            }
+            return;
+        }
+        if (multi.Contains(it))
+            foreach (var m in multi)
+            {
+                var o = new Rectangle { Width = m.W, Height = m.H, Stroke = LavBrush, StrokeThickness = 1 / z, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(m.Rot) };
+                Canvas.SetLeft(o, m.X); Canvas.SetTop(o, m.Y);
+                Adorner.Children.Add(o);
+            }
+        if (IsSet(it) || it.Locked)
         {
             var (gx0, gy0, gx1, gy1) = GroupBox(it);
             var box = new Rectangle { Width = gx1 - gx0, Height = gy1 - gy0, Stroke = it.Locked ? Brushes.IndianRed : LavBrush, StrokeThickness = 2 / z, StrokeDashArray = new DoubleCollection { 4, 3 } };
@@ -279,9 +305,9 @@ public partial class MainWindow
 
     (int, int)? HandleAt(Point p)
     {
-        if (sel == null || sel.Locked) return null;
+        if (sel == null || sel.Locked || FreeShape() != null) return null;
         double r = 9 / zoom;
-        if (sel.Grp != null)
+        if (IsSet(sel))
         {
             var (a0, b0, a1, b1) = GroupBox(sel);
             if (Dist(p, new Point((a0 + a1) / 2, b0 - 28 / zoom)) <= r + 2 / zoom) return (2, 2);
@@ -350,11 +376,20 @@ public partial class MainWindow
 
     void SelectDown(Point p, int clicks)
     {
+        if (clicks == 2 && AddHeight(p)) return;
+        if (!playing && FreeShape() is { } tri && Vertices(tri).FindIndex(v => Dist(v, p) <= 11 / zoom) is >= 0 and var vi)
+        {
+            (vertex, dragItem, drag) = (vi, tri, Drag.Vertex);
+            snapOthers = gridOn ? SnapPoints(cur!.Items.Except(GroupOf(tri))) : null;
+            snapMoving = null;
+            Page.CaptureMouse();
+            return;
+        }
         if (!playing && sel != null && HandleAt(p) is { } h)
         {
             dragItem = sel;
             (sx, sy, sw, sh, srot) = (sel.X, sel.Y, sel.W, sel.H, sel.Rot);
-            grpResize = sel.Grp != null;
+            grpResize = IsSet(sel);
             if (grpResize)
             {
                 grpStart = GroupOf(sel).Select(i => (i, i.X, i.Y, i.W, i.H)).ToList();
@@ -364,20 +399,25 @@ public partial class MainWindow
             }
             (hx, hy) = h;
             drag = h == (2, 2) ? Drag.Rotate : Drag.Resize;
+            snapOthers = gridOn ? SnapPoints(cur!.Items.Except(GroupOf(sel))) : null;
+            snapMoving = gridOn ? SnapPoints(GroupOf(sel)) : null;
             Page.CaptureMouse();
             return;
         }
         var hit = HitTest(p);
-        if (hit == null)
-        {
-            if (!playing) Select(null);
-            return;
-        }
         if (!playing)
         {
-            Select(hit);
-            if (clicks >= 2 && CanText(hit)) { BeginEdit(hit); return; }
+            bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift), ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+            // 空白處、按住 Shift／Ctrl、或鎖定物件（背景）上拖曳 → 框選
+            if (hit == null || shift || ctrl || (hit.Locked && !multi.Contains(hit)))
+            {
+                StartBand(p, hit, shift || ctrl);
+                return;
+            }
+            if (!multi.Contains(hit)) Select(hit);
+            if (clicks >= 2 && CanText(hit)) { Select(hit); BeginEdit(hit); return; }
         }
+        if (hit == null) return;
         clickItem = playing ? hit : null; clickPt = p;
         if (playing) ShowLinkChip(hit);
         if (hit.Locked) return;
@@ -385,6 +425,7 @@ public partial class MainWindow
         (sx, sy) = (hit.X, hit.Y);
         grpStart = GroupOf(hit).Select(i => (i, i.X, i.Y, i.W, i.H)).ToList();
         drag = Drag.Move;
+        if (!playing) PrepareSnap(grpStart.Select(g => g.It).ToList());
         Page.CaptureMouse();
         if (playing && hosts.TryGetValue(hit, out var host)) host.Effect = DragShadow();
     }
@@ -397,22 +438,27 @@ public partial class MainWindow
         switch (drag)
         {
             case Drag.Move:
+                var delta = p - downPt;
+                if (!playing && delta.Length > 3 / zoom) delta = SnapDelta(delta);
+                else if (playing && cutShown && delta.Length > 3) ClearCuts();
                 foreach (var (gi, gx, gy, _, _) in grpStart)
                 {
-                    gi.X = gx + p.X - downPt.X;
-                    gi.Y = gy + p.Y - downPt.Y;
+                    gi.X = gx + delta.X;
+                    gi.Y = gy + delta.Y;
                     if (hosts.TryGetValue(gi, out var host)) { Canvas.SetLeft(host, gi.X); Canvas.SetTop(host, gi.Y); }
                 }
                 if (playing && linkItem != null) { PositionLinkChip(); linkTimer?.Stop(); linkTimer?.Start(); }
                 UpdateAdorner();
                 break;
-            case Drag.Resize: DoResize(p); break;
+            case Drag.Resize: DoResize(grpResize && snapMoving?.V.Count > 0 ? p : SnapPoint(p)); break;
             case Drag.Rotate: DoRotate(p); break;
-            case Drag.Create: UpdateCreate(p); break;
+            case Drag.Vertex: if ((p - downPt).Length > 3 / zoom) DragVertex(SnapPoint(p)); break;
+            case Drag.Create: UpdateCreate(SnapPoint(p)); break;
             case Drag.Ink:
                 if (Dist(p, inkPts[^1]) >= 1.5) { inkPts.Add(p); inkLine!.Points.Add(p); }
                 break;
             case Drag.Erase: EraseStroke(lastErase, p); lastErase = p; break;
+            case Drag.Band: UpdateBand(p); break;
         }
     }
 
@@ -432,10 +478,13 @@ public partial class MainWindow
             case Drag.Move:
                 if (dragItem != null && hosts.TryGetValue(dragItem, out var host)) host.Effect = null;
                 if (!playing && (Math.Abs(dragItem!.X - sx) > 0.5 || Math.Abs(dragItem.Y - sy) > 0.5)) Dirty();
+                else if (!playing && multi.Contains(dragItem!)) Select(dragItem);   // 只點一下：改選這一個
                 break;
             case Drag.Resize: case Drag.Rotate: grpResize = false; Dirty(); UpdatePanel(); break;
+            case Drag.Vertex: if ((e.GetPosition(Page) - downPt).Length > 3 / zoom) { Dirty(); UpdatePanel(); } break;
             case Drag.Create: FinishCreate(); break;
             case Drag.Ink: CommitInk(); break;
+            case Drag.Band: FinishBand(e.GetPosition(Page)); break;
         }
         dragItem = null;
     }
@@ -459,7 +508,7 @@ public partial class MainWindow
         double l = gbx0, r = gbx1, t = gby0, b = gby1, ow = gbx1 - gbx0, oh = gby1 - gby0;
         if (hx == -1) l = Math.Min(p.X, r - Min); else if (hx == 1) r = Math.Max(p.X, l + Min);
         if (hy == -1) t = Math.Min(p.Y, b - Min); else if (hy == 1) b = Math.Max(p.Y, t + Min);
-        if (hx != 0 && hy != 0 && Keyboard.Modifiers == ModifierKeys.Shift && ow > 0 && oh > 0)
+        if (!GridGroupBox(p, ref l, ref r, ref t, ref b) && hx != 0 && hy != 0 && Keyboard.Modifiers == ModifierKeys.Shift && ow > 0 && oh > 0)
         {
             double k = Math.Max((r - l) / ow, (b - t) / oh), w = ow * k, h = oh * k;
             if (hx == 1) r = l + w; else l = r - w;
@@ -540,11 +589,13 @@ public partial class MainWindow
     // ---------- 建立圖形 ----------
     void StartCreate(Point p)
     {
+        snapOthers = gridOn ? SnapPoints(cur!.Items) : null;
+        if (tool is Tool.Rect or Tool.Ellipse) downPt = p = SnapPoint(p);
         var it = new Item { X = p.X, Y = p.Y };
         switch (tool)
         {
             case Tool.Rect:
-                it.Geom = "roundRect"; it.Adj = 0.12;
+                it.Geom = gridOn ? "rect" : "roundRect"; it.Adj = 0.12;
                 it.Fill = new FillSpec { Color = "#FFBDE0FE" }; it.Stroke = "#FF7FB6E0"; it.StrokeW = 3; break;
             case Tool.Ellipse:
                 it.Geom = "ellipse";
@@ -568,6 +619,12 @@ public partial class MainWindow
         it.Y = Math.Min(p.Y, downPt.Y);
         it.W = Math.Abs(p.X - downPt.X);
         it.H = Math.Abs(p.Y - downPt.Y);
+        if (gridOn && tool == Tool.Ellipse)   // 格線模式畫正圓
+        {
+            it.W = it.H = Math.Max(it.W, it.H);
+            if (p.X < downPt.X) it.X = downPt.X - it.W;
+            if (p.Y < downPt.Y) it.Y = downPt.Y - it.H;
+        }
         if (it.Kind == Kind.Line)
         {
             it.FlipH = p.X < downPt.X;
@@ -582,6 +639,7 @@ public partial class MainWindow
         if (it.W < 6 && it.H < 6)
         {
             if (it.Kind == Kind.Line) { it.X = downPt.X - 100; it.W = 200; it.H = 0; it.FlipH = it.FlipV = false; it.Y = downPt.Y; }
+            else if (gridOn) { it.W = cm * 4; it.H = tool == Tool.Ellipse ? cm * 4 : cm * 3; it.X = downPt.X; it.Y = downPt.Y; }
             else { it.W = 200; it.H = 140; it.X = downPt.X - 100; it.Y = downPt.Y - 70; }
             Refresh(it);
         }
@@ -874,7 +932,7 @@ public partial class MainWindow
         if (!playing) return;
         CommitEdit();
         foreach (var kv in snap) { kv.Key.X = kv.Value.X; kv.Key.Y = kv.Value.Y; }
-        CloseMedia(); HideLinkChip(); ClearGameMarks(); coverHidden.Clear();
+        CloseMedia(); HideLinkChip(); ClearGameMarks(); coverHidden.Clear(); CloseTimer(); ClosePlayPoll();
         playing = false;
         Credit.Visibility = Visibility.Visible;
         Topmost = false;

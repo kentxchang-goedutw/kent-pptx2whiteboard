@@ -29,20 +29,19 @@ h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:0 0 12px}
 .chip{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;background:var(--sky);margin-left:6px}
 .chip.ok{background:var(--mint)}.chip.warn{background:var(--peach)}.chip.gray{background:#E8E4EE}
 #work{position:fixed;inset:0;display:none;background:#EDE7F7;touch-action:none}
-#work.on{display:block}
-#bar{position:absolute;left:0;right:0;top:0;height:58px;display:flex;align-items:center;gap:6px;padding:0 10px;padding-top:env(safe-area-inset-top);background:#fff;box-shadow:0 2px 12px rgba(120,100,180,.15);z-index:5;overflow-x:auto;white-space:nowrap}
+#work.on{display:flex;flex-direction:column}
+#bar{position:relative;flex:none;min-height:58px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 10px;padding-top:calc(7px + env(safe-area-inset-top));background:#fff;box-shadow:0 2px 12px rgba(120,100,180,.15);z-index:5;white-space:nowrap}
 #bar button{padding:8px 11px;border-radius:12px;font-size:17px;background:#F1ECF9;flex:none}
 #bar button.sel{background:var(--lav);color:#fff}
-#bar .sp{flex:1}
 #bar .t{font-weight:700;max-width:22vw;overflow:hidden;text-overflow:ellipsis;flex:none}
 #bar .pg{min-width:54px;text-align:center;font-weight:700;flex:none}
-#sub{background:var(--mint)!important}
+#bar #sub{background:var(--mint);margin-left:auto;font-weight:700}
 #sw{position:absolute;top:62px;left:10px;right:10px;z-index:6;display:none;background:#fff;border-radius:18px;padding:12px 14px;box-shadow:0 8px 28px rgba(80,60,140,.22);align-items:center;gap:8px;flex-wrap:wrap;width:max-content;max-width:calc(100% - 20px)}
 #sw.on{display:flex}
 .dot{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #E4DDF2;flex:none}
 .dot.sel{box-shadow:0 0 0 4px var(--lav)}
 #sw input[type=range]{width:150px}
-#area{position:absolute;left:0;right:0;top:58px;bottom:0;overflow:hidden}
+#area{position:relative;flex:1;min-height:0;overflow:hidden}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 8px 30px rgba(80,60,140,.25);overflow:hidden;touch-action:none}
 #stage img,#stage canvas{position:absolute;display:block;pointer-events:none;-webkit-user-drag:none}
 #bgimg{left:0;top:0;width:100%;height:100%}
@@ -68,6 +67,13 @@ h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:0 0 12px}
 #newbox .nb button{margin-top:18px;font-size:22px;padding:12px 34px;border:0;border-radius:24px;background:var(--lav);color:#fff;font-weight:700}
 @keyframes nbp{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
 #call b{font-size:min(16vw,22vh);display:block}
+#poll{position:fixed;inset:0;z-index:38;display:none;align-items:center;justify-content:center;flex-direction:column;gap:22px;padding:20px;background:rgba(74,68,88,.82);color:#fff;text-align:center}
+#poll.on{display:flex}
+#pollBtns{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
+#pollBtns button{width:min(34vw,30vh);height:min(34vw,30vh);border:6px solid transparent;border-radius:28px;font-size:min(14vw,12vh);font-weight:900;color:#4A4458}
+#pollBtns button.on{border-color:#fff;transform:scale(1.08);box-shadow:0 0 30px #fff}
+#pollMsg{font-size:28px;font-weight:800}
+#pollHide{font-size:20px;padding:10px 30px;border:0;border-radius:22px;background:#fff;color:#4A4458;font-weight:700}
 </style>
 </head>
 <body>
@@ -102,7 +108,6 @@ h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:0 0 12px}
     <button id="bImg">🖼 圖片</button>
     <button id="bChk" style="display:none">✔ 檢查答案</button>
     <button id="bUndo">↶ 復原</button>
-    <span class="sp"></span>
     <button id="sub">✔ 送出</button>
   </div>
   <div id="sw"></div>
@@ -122,6 +127,7 @@ h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:0 0 12px}
 
 <div id="toast"></div>
 <div id="buzz"><div id="buzzMsg"></div><button id="buzzBtn">搶答！</button></div>
+<div id="poll"><div id="pollMsg"></div><div id="pollBtns"></div><button id="pollHide">收起</button></div>
 <div id="newbox"><div class="nb"><div class="big">📬 老師派來新任務了！</div><div class="t" id="newTitle"></div><div style="color:#8a82a0;font-size:16px">請到「作業列表」點選任務開始作答</div><button id="newOk">知道了</button></div></div>
 <div id="call"><div style="font-size:30px;font-weight:700" id="callTop">點名</div><b id="callName"></b></div>
 
@@ -199,6 +205,7 @@ function renderState(){
   // 點名
   if(lastCall<0)lastCall=me.call.id;
   if(me.call.id>lastCall){lastCall=me.call.id;showCall(me.call.name)}
+  renderPoll(me.poll);
   // 搶答
   const b=me.buzz,ov=$('#buzz');
   if(b.open){
@@ -212,6 +219,23 @@ function renderState(){
     clearTimeout(renderState.t);renderState.t=setTimeout(()=>ov.classList.remove('on'),3500);
   }
 }
+const POLL_COL=['#FF9EBB','#8EC9F5','#8ED9B8','#F5CF66','#C3B0F0'];
+let pollHidden=0;
+function renderPoll(p){
+  const ov=$('#poll');
+  const told=p&&!p.open&&p.answer>=0;   // 老師公布正解
+  if(!p||!(p.open||told)||(p.open?pollHidden===p.id:pollHidden===p.id+':'+p.answer)){ov.classList.remove('on');return}
+  ov.classList.add('on');
+  $('#pollMsg').textContent=told?(p.mine<0?'正解是 '+p.opts[p.answer]:p.mine===p.answer?'✔ 答對了！':'✘ 正解是 '+p.opts[p.answer]+'（你選 '+p.opts[p.mine]+'）'):p.mine<0?'請選一個答案':'你選了 '+p.opts[p.mine]+'（結束前可以改）';
+  const box=$('#pollBtns');
+  if(box.dataset.id!==p.id+':'+p.opts.join()){
+    box.dataset.id=p.id+':'+p.opts.join();box.innerHTML='';
+    p.opts.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.style.background=POLL_COL[i%5];
+      b.onclick=async()=>{try{const r=await api('/api/vote?id='+me.poll.id+'&choice='+i,{method:'POST'});if(!r.ok)toast(r.j&&r.j.error||'投票失敗');pollState()}catch(e){}};box.appendChild(b)});
+  }
+  [...box.children].forEach((b,i)=>{b.classList.toggle('on',i===(told?p.answer:p.mine));b.style.opacity=told&&i!==p.answer?.35:1;b.disabled=told});
+}
+$('#pollHide').onclick=()=>{pollHidden=me.poll.open?me.poll.id:me.poll.id+':'+me.poll.answer;$('#poll').classList.remove('on')};
 const auto=new Set();let seenInit=false;
 function showNew(L){
   if(!L.length)return;
@@ -285,6 +309,8 @@ function layout(){
   redrawInk();updateSel();
 }
 addEventListener('resize',()=>{if(W.a)layout()});
+// 工具列放不下時會換行：高度一變就重新排版作業畫面
+new ResizeObserver(()=>{$('#sw').style.top=($('#bar').offsetHeight+4)+'px';if(W.a&&$('#area').clientHeight)layout()}).observe($('#area'));
 addEventListener('orientationchange',()=>setTimeout(()=>{if(W.a)layout()},300));
 
 // ---------- 渲染 ----------
@@ -395,7 +421,7 @@ stage.addEventListener('pointerdown',e=>{
     if(im){W.sel=im;act={kind:'mv-img',im,ox:p.x-im.x,oy:p.y-im.y,x0:im.x,y0:im.y}}
     else{
       W.sel=null;const o=hitObj(p);
-      if(o&&!o.lock){W.selO=o;const q=objPos(o);act={kind:'mv-obj',o,ox:p.x-q.x,oy:p.y-q.y,x0:q.x,y0:q.y,r0:objRot(o)}}
+      if(o&&!o.lock){W.selO=o;const q=objPos(o);act={kind:'mv-obj',o,ox:p.x-q.x,oy:p.y-q.y,x0:q.x,y0:q.y,r0:objRot(o),mates:o.g?W.def.pages[W.page].objs.filter(x=>x!==o&&x.g===o.g&&!x.lock).map(x=>{const xq=objPos(x);return{o:x,x0:xq.x,y0:xq.y,r0:objRot(x)}}):[]}}
     }
     updateSel();
   }else if(W.tool==='pen'||W.tool==='hl'){
@@ -410,7 +436,7 @@ stage.addEventListener('pointermove',e=>{
   const p=pt(e);
   switch(act.kind){
     case 'mv-img':{const im=act.im;im.x=Math.min(W.w-20,Math.max(20-im.w,p.x-act.ox));im.y=Math.min(W.h-20,Math.max(20-im.h,p.y-act.oy));placeImg(im);updateSel();break}
-    case 'mv-obj':{const o=act.o,m=pageState().moves;m[o.i]={x:r1(Math.min(W.w-20,Math.max(20-o.w,p.x-act.ox))),y:r1(Math.min(W.h-20,Math.max(20-o.h,p.y-act.oy))),r:m[o.i]&&m[o.i].r,t:Date.now()};placeObj(o);updateSel();break}
+    case 'mv-obj':{const o=act.o,m=pageState().moves;m[o.i]={x:r1(Math.min(W.w-20,Math.max(20-o.w,p.x-act.ox))),y:r1(Math.min(W.h-20,Math.max(20-o.h,p.y-act.oy))),r:m[o.i]&&m[o.i].r,t:Date.now()};placeObj(o);for(const k of act.mates){m[k.o.i]={x:r1(k.x0+m[o.i].x-act.x0),y:r1(k.y0+m[o.i].y-act.y0),r:m[k.o.i]&&m[k.o.i].r,t:Date.now()};placeObj(k.o)}updateSel();break}
     case 'rot-o':{const o=act.o,m=pageState().moves,q=objPos(o);let a=Math.atan2(p.y-act.cy,p.x-act.cx)*180/Math.PI+90;a=((a%360)+360)%360;if(Math.abs(a%90)<4||Math.abs(a%90)>86)a=Math.round(a/90)*90%360;if(act.r0===undefined)act.r0=objRot(o);m[o.i]={x:q.x,y:q.y,r:Math.round(a*10)/10,t:Date.now()};placeObj(o);updateSel();break}
     case 'rz':{const im=act.im,k=Math.max(.1,Math.hypot(p.x-act.cx,p.y-act.cy)/act.d0);im.w=Math.max(30,act.w0*k);im.h=Math.max(30,act.h0*k);im.x=act.cx-im.w/2;im.y=act.cy-im.h/2;placeImg(im);updateSel();break}
     case 'rot':{const im=act.im;let a=Math.atan2(p.y-act.cy,p.x-act.cx)*180/Math.PI+90;a=((a%360)+360)%360;if(Math.abs(a%90)<4||Math.abs(a%90)>86)a=Math.round(a/90)*90%360;im.r=a;placeImg(im);updateSel();break}
@@ -426,7 +452,7 @@ function endAct(e){
     lctx.clearRect(0,0,live.width,live.height);
     pageState().strokes.push(s);W.undo.push({t:'stroke',id:s.id,page:W.page});strokePath(ictx,s);changed();
   }else if(a.kind==='mv-obj'){
-    const m=pageState().moves[a.o.i];if(m&&(Math.abs(m.x-a.x0)>.5||Math.abs(m.y-a.y0)>.5)){W.undo.push({t:'move',i:a.o.i,x:a.x0,y:a.y0,r:a.r0,page:W.page});changed()}
+    const m=pageState().moves[a.o.i];if(m&&(Math.abs(m.x-a.x0)>.5||Math.abs(m.y-a.y0)>.5)){W.undo.push({t:'move',i:a.o.i,x:a.x0,y:a.y0,r:a.r0,page:W.page});for(const k of a.mates)W.undo.push({t:'move',i:k.o.i,x:k.x0,y:k.y0,r:k.r0,page:W.page});changed()}
     else if(a.o.cov){W.cov=W.cov||{};W.cov[W.page+'_'+a.o.i]=1;placeObj(a.o);W.selO=null;updateSel()}
   }else if(a.kind==='rot-o'){
     if(a.r0!==undefined){W.undo.push({t:'move',i:a.o.i,x:a.x0,y:a.y0,r:a.r0,page:W.page});changed()}

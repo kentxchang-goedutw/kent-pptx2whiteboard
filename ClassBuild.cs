@@ -35,7 +35,7 @@ public static class ClassBuild
         it.Kind != Kind.Mask && (it.Kind != Kind.Shape || it.Visible) && (it.W >= 1 || it.H >= 1);
 
     /// <summary>把選取的頁面做成一份作業：背景一張圖、每個物件各一張透明圖。</summary>
-    public static async Task<(Assignment A, Deck Orig)> CreateAsync(ClassServer srv, Deck src, IList<int> pages, string title, bool group, bool resubmit, IProgress<string>? prog = null)
+    public static async Task<(Assignment A, Deck Orig)> CreateAsync(ClassServer srv, Deck src, IList<int> pages, string title, bool group, bool resubmit, bool allowCheck, IProgress<string>? prog = null)
     {
         var id = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         var dir = Path.Combine(srv.Root, id);
@@ -61,8 +61,8 @@ public static class ClassBuild
                 var it = sl.Items[i];
                 if (!Sendable(it)) continue;
                 File.WriteAllBytes(Path.Combine(dir, "pages", $"o_{n}_{i}.png"), Png(Visuals.RenderItem(it, Pad, 1.5)));
-                def.Objs.Add(new ObjDef { I = i, X = it.X, Y = it.Y, W = it.W, H = it.H, Rot = it.Rot, Pad = Pad, Ink = it.Kind == Kind.Ink, Lock = it.Locked, Ans = it.Ans, Cov = it.Fill != null && MathTools.Parse(it.Tag) is { Id: "cover" } });
-                if (it.Zone is { } zn) (def.Zones ??= new()).Add(new ZoneDef { N = zn, X = it.X, Y = it.Y, W = it.W, H = it.H });
+                def.Objs.Add(new ObjDef { I = i, X = it.X, Y = it.Y, W = it.W, H = it.H, Rot = it.Rot, Pad = Pad, Ink = it.Kind == Kind.Ink, Lock = it.Locked, G = it.Grp, Ans = allowCheck ? it.Ans : null, Cov = it.Fill != null && MathTools.Parse(it.Tag) is { Id: "cover" } });
+                if (allowCheck && it.Zone is { } zn) (def.Zones ??= new()).Add(new ZoneDef { N = zn, X = it.X, Y = it.Y, W = it.W, H = it.H });
             }
             a.Pages.Add(def);
             n++;

@@ -73,6 +73,7 @@
                             <RadioButton x:Name="RbSolo" Content="每人各做一份" IsChecked="True" Margin="0,0,20,0" VerticalAlignment="Center"/>
                             <RadioButton x:Name="RbGroup" Content="每組共同做一份（需先分組）" Margin="0,0,24,0" VerticalAlignment="Center"/>
                             <CheckBox x:Name="ChkResubmit" Content="允許重新送出" IsChecked="True" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="ChkCheck" Content="允許學生檢查答案" IsChecked="True" VerticalAlignment="Center" Margin="16,0,0,0" ToolTip="取消勾選：學生端不顯示「檢查答案」，老師仍可在播放時對答案"/>
                         </StackPanel>
                         <TextBlock Text="選擇要派送的頁面（學生只能移動物件、畫筆、插入圖片）" Style="{StaticResource H}" Margin="0,16,0,6"/>
                     </StackPanel>
@@ -112,6 +113,7 @@
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                 <Button x:Name="BtnLoadWall" Style="{StaticResource Pill}" Background="{StaticResource Lemon}" Click="BtnLoadWall_Click" ToolTip="把全班在這一頁的作品，每人一頁載入主畫面逐一講解">📥 全班這一頁載入主畫面</Button>
+                                <Button x:Name="BtnCompare" Style="{StaticResource Pill}" Background="{StaticResource Mint}" Click="BtnCompare_Click" ToolTip="勾選 2～4 份作品，全螢幕並排比較">🖼 投影比較</Button>
                                 <Button Style="{StaticResource Pill}" Background="{StaticResource Sky}" Click="BtnRefreshInbox_Click">🔄</Button>
                             </StackPanel>
                             <StackPanel x:Name="ModeBar" Orientation="Horizontal"/>
@@ -128,7 +130,7 @@
             </Grid>
 
             <!-- ===== 互動 ===== -->
-            <UniformGrid x:Name="PnlPlay" Columns="3" Visibility="Collapsed">
+            <UniformGrid x:Name="PnlPlay" Columns="4" Visibility="Collapsed">
                 <Border CornerRadius="18" Background="{StaticResource Card}" Effect="{StaticResource Shadow}" Padding="18" Margin="0,0,8,0">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Bottom">
@@ -175,6 +177,24 @@
                             </DockPanel>
                         </StackPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0"><StackPanel x:Name="GroupHost"/></ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Border CornerRadius="18" Background="{StaticResource Card}" Effect="{StaticResource Shadow}" Padding="18" Margin="8,0,0,0">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                            <UniformGrid Columns="3">
+                                <Button Style="{StaticResource Pill}" Background="{StaticResource Pink}" Margin="0,0,3,3" Padding="4,8" Click="BtnPoll0_Click">○ ✕</Button>
+                                <Button Style="{StaticResource Pill}" Background="{StaticResource Lemon}" Margin="3,0,3,3" Padding="4,8" Click="BtnPoll1_Click">A B C D</Button>
+                                <Button Style="{StaticResource Pill}" Background="{StaticResource Peach}" Margin="3,0,0,3" Padding="4,8" Click="BtnPoll2_Click">1 2 3 4</Button>
+                            </UniformGrid>
+                            <UniformGrid Columns="2">
+                                <Button Style="{StaticResource Pill}" Background="{StaticResource Sky}" Margin="0,3,3,0" Padding="4,8" Click="BtnPollStop_Click">結束投票</Button>
+                                <Button Style="{StaticResource Pill}" Background="{StaticResource LavSoft}" Margin="3,3,0,0" Padding="4,8" Click="BtnPollBig_Click">🔍 放大結果</Button>
+                            </UniformGrid>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="即時投票" Style="{StaticResource H}"/>
+                        <TextBlock x:Name="PollStatus" DockPanel.Dock="Top" Foreground="{StaticResource Sub}" Margin="0,2,0,8" TextWrapping="Wrap" Text="選一種題型開始投票"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PollHost"/></ScrollViewer>
                     </DockPanel>
                 </Border>
             </UniformGrid>

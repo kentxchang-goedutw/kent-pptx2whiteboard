@@ -12,7 +12,6 @@ namespace MacaronBoard;
 /// <summary>超連結小圖示、填空遮罩、遊戲檢查、嵌入媒體。</summary>
 public partial class MainWindow
 {
-    void ToolScroll_Wheel(object s, MouseWheelEventArgs e) { ToolScroll.ScrollToHorizontalOffset(ToolScroll.HorizontalOffset - e.Delta); e.Handled = true; }
 
     // ================= 超連結 =================
     Item? linkItem;
@@ -121,6 +120,8 @@ public partial class MainWindow
         HideLinkChip();
         ClearGameMarks();
         if (gameChip != null) LinkLayer.Children.Remove(gameChip);
+        UpdateGrid();
+        UpdateCutChip();
         if (!playing || cur == null) return;
         foreach (var kv in hosts) if (coverHidden.Contains(kv.Key)) kv.Value.Visibility = Visibility.Collapsed;
         if (!cur.Items.Any(i => i.Zone != null)) return;

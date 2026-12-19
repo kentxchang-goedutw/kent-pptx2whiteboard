@@ -16,11 +16,11 @@
         <Border x:Name="Header" Grid.Row="0" Margin="12,12,12,6" Padding="14,10" CornerRadius="18"
                 Background="{StaticResource Card}" Effect="{StaticResource Shadow}">
             <DockPanel>
-                <Button x:Name="BtnPlay" DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="BtnPlay_Click" Margin="10,0,0,0"
+                <Button x:Name="BtnPlay" DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="BtnPlay_Click" Margin="10,0,0,0" VerticalAlignment="Center"
                         Background="{StaticResource Lav}" Foreground="White" Padding="20,9" ToolTip="從目前頁面開始播放 (F5)">
                     <TextBlock Text="▶  開始播放" Foreground="White" FontSize="14" FontWeight="SemiBold"/>
                 </Button>
-                <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="BtnClass_Click" Background="{StaticResource Mint}" Padding="16,9" Margin="0,0,10,0" ToolTip="把頁面派送給學生的 iPad，並收回作業">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="BtnClass_Click" VerticalAlignment="Center" Background="{StaticResource Mint}" Padding="16,9" Margin="0,0,10,0" ToolTip="把頁面派送給學生的 iPad，並收回作業">
                     <TextBlock Text="🏫  課堂" FontSize="14" FontWeight="SemiBold"/>
                 </Button>
                 <DockPanel LastChildFill="True">
@@ -34,18 +34,19 @@
                         </Border.Background>
                         <TextBlock Text="✎" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
                     </Border>
-                    <StackPanel DockPanel.Dock="Left" Margin="0,0,16,0" VerticalAlignment="Center" MaxWidth="170">
+                    <StackPanel x:Name="TitleBlock" DockPanel.Dock="Left" Margin="0,0,16,0" VerticalAlignment="Center" MaxWidth="170">
                         <TextBlock Text="簡報白板化工具" FontSize="16" FontWeight="Bold"/>
                         <TextBlock x:Name="FileLabel" Text="未命名白板" FontSize="11.5" Foreground="{StaticResource Sub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                     </StackPanel>
-                    <Button x:Name="FileBtn" DockPanel.Dock="Left" Style="{StaticResource Pill}" Background="{StaticResource Pink}" Click="FileBtn_Click" ToolTip="開啟、儲存檔案">📁  檔案  ▾</Button>
+                    <Button x:Name="FileBtn" DockPanel.Dock="Left" Style="{StaticResource Pill}" Background="{StaticResource Pink}" VerticalAlignment="Center" Click="FileBtn_Click" ToolTip="開啟、儲存檔案">📁  檔案  ▾</Button>
                     <Border DockPanel.Dock="Left" Width="1" Background="{StaticResource Divider}" Margin="10,6"/>
         
         <Border x:Name="ToolBar" Margin="14,-4,0,-4" Padding="0"
                 Background="Transparent" VerticalAlignment="Center">
-            <ScrollViewer x:Name="ToolScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="ToolScroll_Wheel">
+            <!-- 固定一列：視窗窄時整排等比縮小 -->
+            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
                 <StackPanel x:Name="ToolsPanel" Orientation="Horizontal"/>
-            </ScrollViewer>
+            </Viewbox>
         </Border>
                 </DockPanel>
             </DockPanel>
@@ -170,6 +171,7 @@
                                 <TextBlock Text="線條" Style="{StaticResource H}"/>
                                 <WrapPanel x:Name="StrokeSwatches" Margin="-3,6,0,0"/>
                                 <Slider x:Name="StrokeSlider" Minimum="0" Maximum="16" Margin="0,6,0,0" ValueChanged="StrokeSlider_Changed" ToolTip="線條粗細"/>
+                                <WrapPanel x:Name="DashRow" Margin="0,8,0,0"/>
                             </StackPanel>
                             <StackPanel x:Name="TextSec" Margin="0,0,0,14">
                                 <TextBlock Text="文字" Style="{StaticResource H}"/>
@@ -185,13 +187,11 @@
                                     <TextBlock Grid.Column="1" x:Name="SizeLabel" Text="28" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
                                     <Button Grid.Column="2" Style="{StaticResource Pill}" Margin="3,0,0,0" Padding="4,6" Click="BtnFontBigger_Click" ToolTip="放大文字">A＋</Button>
                                 </Grid>
-                                <UniformGrid Columns="5">
+                                <UniformGrid Columns="2">
                                     <Button Style="{StaticResource Pill}" Margin="0,0,3,0" Padding="4,6" Click="BtnBold_Click" ToolTip="粗體"><TextBlock Text="B" FontWeight="Black"/></Button>
-                                    <Button Style="{StaticResource Pill}" Margin="0,0,3,0" Padding="4,6" Click="BtnItalic_Click" ToolTip="斜體"><TextBlock Text="I" FontStyle="Italic" FontWeight="Bold"/></Button>
-                                    <Button Style="{StaticResource Pill}" Margin="0,0,3,0" Padding="4,6" Click="BtnAlignL_Click" ToolTip="靠左">⯇</Button>
-                                    <Button Style="{StaticResource Pill}" Margin="0,0,3,0" Padding="4,6" Click="BtnAlignC_Click" ToolTip="置中">≡</Button>
-                                    <Button Style="{StaticResource Pill}" Margin="0,0,0,0" Padding="4,6" Click="BtnAlignR_Click" ToolTip="靠右">⯈</Button>
+                                    <Button Style="{StaticResource Pill}" Margin="0,0,0,0" Padding="4,6" Click="BtnItalic_Click" ToolTip="斜體"><TextBlock Text="I" FontStyle="Italic" FontWeight="Bold"/></Button>
                                 </UniformGrid>
+                                <ContentControl x:Name="AlignHost" Margin="0,6,0,0" Focusable="False"/>
                             </StackPanel>
                             <TextBlock Text="排列" Style="{StaticResource H}"/>
                             <UniformGrid Columns="2" Margin="-3,6,-3,0">

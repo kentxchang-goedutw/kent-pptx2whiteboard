@@ -55,6 +55,7 @@ public sealed class OwnerRecord
 public sealed class ObjDef
 {
     public int I { get; set; }
+    public string? G { get; set; }   // 群組：學生端一起移動
     public double X { get; set; }
     public double Y { get; set; }
     public double W { get; set; }
@@ -123,6 +124,11 @@ public sealed class ClassServer
     System.Diagnostics.Stopwatch buzzWatch = new();
     public int CallId { get; private set; }
     public string CallName { get; private set; } = "";
+    public int PollId { get; private set; }
+    public bool PollOpen { get; private set; }
+    string[] pollOpts = Array.Empty<string>();
+    public int PollAnswer { get; private set; } = -1;
+    readonly Dictionary<string, int> pollVotes = new();
 
     public ClassServer(string root)
     {
@@ -251,7 +257,8 @@ public sealed class ClassServer
                 {
                     name = s.Name, group = s.Group, assignments = list,
                     buzz = new { id = BuzzId, open = BuzzOpen, rank, winner = buzzQueue.FirstOrDefault()?.Name },
-                    call = new { id = CallId, name = CallName }
+                    call = new { id = CallId, name = CallName },
+                    poll = new { id = PollId, open = PollOpen, opts = pollOpts, mine = pollVotes.TryGetValue(s.Name, out var pv) ? pv : -1, answer = PollAnswer }
                 });
             }
         });
@@ -352,6 +359,19 @@ public sealed class ClassServer
             if (bytes == null) return Results.NotFound();
             c.Response.Headers.CacheControl = "public, max-age=86400";
             return Results.Bytes(bytes, bytes.Length > 1 && bytes[0] == 0xFF ? "image/jpeg" : "image/png");
+        });
+
+        a.MapPost("/api/vote", (HttpRequest r, int id, int choice) =>
+        {
+            var s = Auth(r);
+            if (s == null) return Js(new { error = "expired" }, 401);
+            lock (gate)
+            {
+                if (!PollOpen || id != PollId || choice < 0 || choice >= pollOpts.Length) return Js(new { error = "投票已結束" }, 409);
+                pollVotes[s.Name] = choice;
+            }
+            _ = Task.Run(Raise);
+            return Js(new { ok = true });
         });
 
         a.MapPost("/api/buzz", (HttpRequest r) =>
@@ -494,6 +514,12 @@ public sealed class ClassServer
             return a.Records.Values.Select(r => JsonSerializer.Deserialize<OwnerRecord>(JsonSerializer.Serialize(r, J), J)!)
                 .OrderBy(r => r.Owner, StringComparer.CurrentCulture).ToList();
     }
+
+    // 投票
+    public void StartPoll(string[] opts) { lock (gate) { PollId++; PollOpen = true; pollOpts = opts; pollVotes.Clear(); PollAnswer = -1; } Raise(); }
+    public void StopPoll() { lock (gate) PollOpen = false; Raise(); }
+    public void SetPollAnswer(int i) { lock (gate) { PollOpen = false; PollAnswer = i >= 0 && i < pollOpts.Length ? i : -1; } Raise(); }
+    public (string[] Opts, Dictionary<string, int> Votes) Poll() { lock (gate) return (pollOpts, new Dictionary<string, int>(pollVotes)); }
 
     // 搶答
     public void StartBuzz() { lock (gate) { BuzzId++; BuzzOpen = true; buzzQueue.Clear(); buzzWatch = System.Diagnostics.Stopwatch.StartNew(); } Raise(); }

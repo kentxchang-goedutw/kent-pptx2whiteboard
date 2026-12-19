@@ -52,6 +52,7 @@ var MT = (function () {
     if (Math.abs(a1 - a0) < 359.9) pts.unshift([cx, cy]);
     return poly(pts, fill, stroke || INK, 1.5);
   }
+  function pathShape(w, h, d, fill) { return { Geom: 'rect', PathData: d, X: 0, Y: 0, W: w, H: h, Fill: { Color: fill }, Stroke: INK, StrokeW: 2 }; }
   function table(rows, cols, cw, ch, cellFn) {
     var cells = [], r, c;
     for (r = 0; r < rows; r++) { var row = []; for (c = 0; c < cols; c++) { var o = cellFn(r, c) || {}; row.push({ Text: o.t == null ? '' : String(o.t), Fill: o.f || null, Color: o.c || INK, Size: o.s || 16, Bold: !!o.b }); } cells.push(row); }
@@ -312,7 +313,7 @@ var MT = (function () {
   });
 
   /* ================= 三、幾何 ================= */
-  add('shapes', '幾何', '平面圖形', '△', 'rigid', [P('kind', '圖形', 'sel', 'tri', 0, 0, [['tri', '正三角形'], ['rtri', '直角三角形'], ['isos', '等腰三角形'], ['sq', '正方形'], ['rect', '長方形'], ['para', '平行四邊形'], ['rhom', '菱形'], ['trap', '梯形'], ['reg', '正多邊形'], ['circle', '圓'], ['sector', '扇形']]), P('size', '大小', 'int', 180, 60, 400), P('n', '正多邊形邊數', 'int', 5, 5, 12), P('lab', '標示頂點 A B C…', 'bool', true)], '可標示頂點；之後可再縮放。', function (p) {
+  add('shapes', '幾何', '平面圖形', '△', 'rigid', [P('kind', '圖形', 'sel', 'tri', 0, 0, [['tri', '正三角形'], ['rtri', '直角三角形'], ['isos', '等腰三角形'], ['sq', '正方形'], ['rect', '長方形'], ['para', '平行四邊形'], ['rhom', '菱形'], ['trap', '梯形'], ['reg', '正多邊形'], ['circle', '圓'], ['semi', '半圓'], ['quarter', '四分之一圓'], ['sector', '扇形']]), P('size', '大小', 'int', 180, 60, 400), P('n', '正多邊形邊數', 'int', 5, 5, 12), P('lab', '標示頂點 A B C…', 'bool', false)], '可標示頂點；之後可再縮放。', function (p) {
     var s = p.size, o = [], pts, k = p.kind, fill = '#FFBDE0FE';
     if (k === 'tri') pts = [[s / 2, 0], [s, s * 0.866], [0, s * 0.866]];
     else if (k === 'rtri') pts = [[0, 0], [0, s], [s * 1.3, s]];
@@ -324,10 +325,21 @@ var MT = (function () {
     else if (k === 'trap') pts = [[s * 0.4, 0], [s * 1.2, 0], [s * 1.6, s * 0.8], [0, s * 0.8]];
     else if (k === 'reg') { pts = []; for (var i = 0; i < p.n; i++) { var a = (90 - i * 360 / p.n) * RAD; pts.push([s / 2 + s / 2 * Math.cos(a), s / 2 - s / 2 * Math.sin(a)]); } }
     else if (k === 'circle') { o.push(circ(s / 2, s / 2, s / 2, fill, INK, 2)); o.push(circ(s / 2, s / 2, 3, INK)); o.push(line(s / 2, s / 2, s, s / 2, RED, 1.5)); o.push(text(s * 0.75, s / 2 - 12, 'r', 14, RED)); return o; }
+    else if (k === 'semi') { o.push(pathShape(s, s / 2, 'M 0,100 A 50,100 0 0 1 100,100 Z', fill)); return o; }
+    else if (k === 'quarter') { o.push(pathShape(s, s, 'M 0,100 L 0,0 A 100,100 0 0 1 100,100 Z', fill)); return o; }
     else { o.push(sector(s / 2, s / 2, s / 2, 20, 130, fill, INK)); return o; }
     o.push(poly(pts, fill, INK, 2));
     if (p.lab) { var cx = 0, cy = 0, j; for (j = 0; j < pts.length; j++) { cx += pts[j][0] / pts.length; cy += pts[j][1] / pts.length; } for (j = 0; j < pts.length; j++) { var dx = pts[j][0] - cx, dy = pts[j][1] - cy, dl = Math.hypot(dx, dy) || 1; o.push(text(pts[j][0] + dx / dl * 16, pts[j][1] + dy / dl * 16, String.fromCharCode(65 + j), 16, INK, true)); } }
     return o;
+  });
+  add('freetri', '幾何', '自由三角形', '◭', 'rigid', [], '拖三個頂點改變形狀；雙擊頂點畫出高。', function () {
+    return [poly([[80, 0], [240, 160], [0, 160]], '#FFBDE0FE', INK, 2)];
+  });
+  add('freetrap', '幾何', '自由梯形', '⏢', 'rigid', [], '拖四個頂點改變形狀，上下底保持平行；雙擊頂點畫出高。', function () {
+    return [poly([[80, 0], [240, 0], [320, 160], [0, 160]], '#FFFFD6A5', INK, 2)];
+  });
+  add('freequad', '幾何', '自由四邊形', '▱', 'rigid', [], '四個頂點可自由拖曳。', function () {
+    return [poly([[40, 0], [240, 40], [320, 200], [0, 160]], '#FFB5EAD7', INK, 2)];
   });
   add('solids', '幾何', '立體圖形', '🧊', 'rigid', [P('kind', '圖形', 'sel', 'cube', 0, 0, [['cube', '正方體'], ['cuboid', '長方體'], ['cyl', '圓柱'], ['cone', '圓錐'], ['sphere', '球'], ['pyr', '角錐']]), P('size', '大小', 'int', 160, 60, 360)], '立體透視圖。', function (p) {
     var s = p.size, o = [], k = p.kind, d = s * 0.4, W = k === 'cuboid' ? s * 1.5 : s;
@@ -675,15 +687,65 @@ var MT = (function () {
   /* ================= 遊戲：分類、排序、配對 ================= */
   function gcard(x, y, w, h, str, ans, col) { var c = lab(rrect(x, y, w, h, col || '#FFFFFFFF', INK, 2), str, Math.min(22, h * 0.45), INK); c.Ans = ans; return c; }
   function gzone(x, y, w, h, i, title) { var z = rrect(x, y, w, h, '#66' + PAL[i % PAL.length].slice(3), '#FF8C7FA8', 2); z.Dash = 'dash'; z.Zone = i; z.Locked = true; if (title) { z.Runs = [{ Text: title, Size: 20, Color: INK, Bold: true }]; z.Align = 'ctr'; z.Anchor = 't'; z.Insets = [4, 6, 4, 4]; z.Wrap = true; } return z; }
+  /* 放大遊戲版面（最多 k 倍，且不超出 1280×720 的頁面） */
+  function enlarge(o, k) {
+    var W = 0, H = 0;
+    o.forEach(function (it) { W = Math.max(W, it.X + it.W); H = Math.max(H, it.Y + it.H); });
+    k = Math.min(k, 1240 / W, 690 / H);
+    o.forEach(function (it) {
+      it.X *= k; it.Y *= k; it.W *= k; it.H *= k; if (it.StrokeW) it.StrokeW *= k;
+      if (it.Insets) it.Insets = it.Insets.map(function (v) { return v * k; });
+      (it.Runs || []).forEach(function (r) { r.Size *= k; });
+    });
+    return o;
+  }
+  function textLen(t) { var k = 0, i; for (i = 0; i < t.length; i++) k += t.charCodeAt(i) < 256 ? 0.55 : 1; return k; }
+  /* 快速出題的分類格式：「分類：項目、項目」；沒有冒號的行算前一類的一個項目 */
+  function quickCats(data) {
+    var cats = [];
+    String(data).split('\n').forEach(function (line) {
+      line = line.trim(); if (!line) return;
+      var m = line.match(/^([^:：]+)[:：](.*)$/);
+      if (m) cats.push([m[1].trim(), m[2].split(/[,，、;；]/).map(function (x) { return x.trim(); }).filter(Boolean)]);
+      else if (cats.length) cats[cats.length - 1][1].push(line);
+    });
+    return cats;
+  }
   add('classify', '遊戲', '分類遊戲', '🗂', 'pieces', [P('data', '分類：卡片（| 分隔分類，逗號分隔卡片）', 'text', '水果:蘋果,香蕉,橘子|蔬菜:菠菜,白菜,青椒'), P('w', '每個分類區寬度', 'int', 300, 180, 500), P('h', '分類區高度', 'int', 240, 140, 400)], '老師設定分類與卡片，學生拖曳歸類，按「檢查答案」自動對答案。', function (p) {
-    var cats = p.data.split('|').map(function (s) { var a = s.split(/[:：]/); return [a[0].trim(), (a[1] || '').split(/[,，、]/).map(function (x) { return x.trim(); }).filter(Boolean)]; }).filter(function (c) { return c[0]; });
+    var cats = p.quick ? quickCats(p.data) : p.data.split('|').map(function (s) { var a = s.split(/[:：]/); return [a[0].trim(), (a[1] || '').split(/[,，、]/).map(function (x) { return x.trim(); }).filter(Boolean)]; }).filter(function (c) { return c[0]; });
     if (!cats.length) cats = [['分類', ['卡片']]];
     var o = [], cards = [], gap = 18; cats.forEach(function (c, i) { o.push(gzone(i * (p.w + gap), 0, p.w, p.h, i, c[0])); c[1].forEach(function (t) { cards.push([t, i]); }); });
-    var totalW = cats.length * (p.w + gap) - gap, cw = 120, ch = 46, per = Math.max(1, Math.floor((totalW + 10) / (cw + 10)));
+    var longest = cards.reduce(function (m, q) { return Math.max(m, textLen(q[0])); }, 1);
+    var totalW = cats.length * (p.w + gap) - gap, cw = Math.min(p.w, Math.max(120, Math.ceil(longest * 21 + 24))), ch = 46, per = Math.max(1, Math.floor((totalW + 10) / (cw + 10)));
     shuffle(cards, cards.length * 7 + 3).forEach(function (q, j) { o.push(gcard((j % per) * (cw + 10), p.h + 30 + Math.floor(j / per) * (ch + 10), cw, ch, q[0], q[1])); });
-    return o;
+    return enlarge(o, 1.5);
   });
-  add('sortgame', '遊戲', '排序遊戲', '🔢', 'pieces', [P('data', '依正確順序輸入（逗號分隔）', 'text', '種子發芽,長出幼苗,長大開花,結出果實'), P('w', '格子寬', 'int', 190, 100, 300)], '學生把打亂的卡片拖到編號格子，依序排好。', function (p) {
+  /* 快速出題：一行一個（句子內可有逗號），直式排列，大小依最長的一句決定；textonly = 只放文字框 */
+  function quickSort(p) {
+    var lines = String(p.data).split('\n').map(function (x) { return x.trim(); }).filter(Boolean), n = lines.length, o = [];
+    var len = lines.reduce(function (m, t) { var k = 0, i; for (i = 0; i < t.length; i++) k += t.charCodeAt(i) < 256 ? 0.55 : 1; return Math.max(m, k); }, 1);
+    var fs = 24, cw, h, gap = 10;
+    for (;;) {
+      cw = Math.min(p.textonly ? 900 : 500, Math.max(220, Math.ceil(len * fs + 40)));
+      h = Math.max(fs * 2, Math.ceil(len * fs / (cw - 24)) * fs * 1.35 + 18);
+      if (n * (h + 8 + gap) <= 660 || fs <= 14) break;
+      fs -= 2;
+    }
+    function put(c) { c.Wrap = true; c.Insets = [8, 4, 8, 4]; return c; }
+    if (p.textonly) {
+      var BG = ['#FFFFC8DD', '#FFBDE0FE', '#FFB5EAD7', '#FFFDFFB6', '#FFFFD6A5', '#FFCDB4DB', '#FFCAFFBF', '#FFFFADAD', '#FF9BF6FF', '#FFBDB2FF'];   // 每框不同底色
+      lines.forEach(function (t, i) { var c = put(lab(rrect(0, i * (h + gap), cw, h, BG[i % BG.length], INK, 2), t, fs, INK)); c.Insets = [12, 4, 12, 4]; c.Align = 'l'; o.push(c); });
+      return o;
+    }
+    var zw = cw + 56, row = h + 8 + gap, i;
+    for (i = 0; i < n; i++) { var z = gzone(0, i * row, zw, h + 8, i, ''); z.Runs = [{ Text: String(i + 1), Size: 22, Color: SUB, Bold: true }]; z.Align = 'l'; z.Anchor = 'ctr'; z.Insets = [14, 4, 4, 4]; z.Wrap = false; o.push(z); }
+    var mix = shuffle(lines.map(function (t, k) { return [t, k]; }), n * 5 + 1);
+    if (n > 1 && mix.every(function (q, j) { return q[1] === j; })) mix.push(mix.shift());
+    mix.forEach(function (q, j) { var c = put(gcard(zw + 40, j * row + 4, cw, h, q[0], q[1])); c.Runs[0].Size = fs; o.push(c); });
+    return o;
+  }
+  add('sortgame', '遊戲', '排序遊戲', '🔢', 'pieces', [P('data', '依正確順序輸入（逗號分隔；快速出題為一行一個）', 'text', '種子發芽,長出幼苗,長大開花,結出果實'), P('w', '格子寬', 'int', 190, 100, 300)], '學生把打亂的卡片拖到編號格子，依序排好。', function (p) {
+    if (p.quick) return quickSort(p);
     var items = p.data.split(/[,，、]/).map(function (x) { return x.trim(); }).filter(Boolean), o = [], n = items.length, gap = 14, h = 70, i;
     for (i = 0; i < n; i++) { var z = gzone(i * (p.w + gap), 0, p.w, h + 20, i, ''); z.Runs = [{ Text: String(i + 1), Size: 18, Color: SUB, Bold: true }]; z.Align = 'l'; z.Anchor = 't'; z.Insets = [8, 4, 4, 4]; z.Wrap = false; o.push(z); }
     var cw = p.w - 20, per = Math.max(1, Math.floor((n * (p.w + gap)) / (cw + 10)));
@@ -691,13 +753,16 @@ var MT = (function () {
     return o;
   });
   add('matchgame', '遊戲', '配對遊戲（單字配對）', '🔗', 'pieces', [P('data', '配對（左=右，逗號分隔）', 'text', 'dog=狗,cat=貓,bird=鳥,fish=魚'), P('w', '卡片寬', 'int', 160, 100, 260)], '左邊題目、中間空格、右邊打亂的答案卡，學生拖曳配對；英中單字、數學算式皆可。', function (p) {
-    var pairs = p.data.split(/[,，、]/).map(function (s) { var a = s.split('='); return [(a[0] || '').trim(), (a[1] || '').trim()]; }).filter(function (q) { return q[0]; }), o = [], h = 52, gap = 14;
+    var pairs = p.data.split(p.quick ? '\n' : /[,，、]/).map(function (s) { var a = s.match(p.quick ? /^([^\t=＝]+?)\s*[\t=＝]\s*(.+)$/ : /^([^=]*)=?(.*)$/) || (p.quick && s.match(/^([^:：]+)[:：](.+)$/)) || [s, s, '']; return [(a[1] || '').trim(), (a[2] || '').trim()]; }).filter(function (q) { return q[0]; }), o = [], h = 52, gap = 14, w = p.w;
+    if (p.quick) w = Math.min(360, Math.max(p.w, Math.ceil(pairs.reduce(function (m, q) { return Math.max(m, textLen(q[0]), textLen(q[1])); }, 1) * 24 + 30)));
     pairs.forEach(function (q, i) {
-      var y = i * (h + gap), t = lab(rrect(0, y, p.w, h, '#FFBDE0FE', INK, 2), q[0], 24, INK); t.Locked = true; o.push(t);
-      o.push(gzone(p.w + 20, y, p.w, h, i, ''));
+      var y = i * (h + gap), t = lab(rrect(0, y, w, h, '#FFBDE0FE', INK, 2), q[0], 24, INK); t.Locked = true; o.push(t);
+      o.push(gzone(w + 20, y, w, h, i, ''));
     });
-    shuffle(pairs.map(function (q, i) { return [q[1], i]; }), pairs.length * 11 + 5).forEach(function (q, j) { o.push(gcard(2 * p.w + 80, j * (h + gap), p.w, h, q[0], q[1], '#FFFFF3B8')); });
-    return o;
+    var mix = shuffle(pairs.map(function (q, i) { return [q[1], i]; }), pairs.length * 11 + 5);
+    if (mix.length > 1 && mix.every(function (q, j) { return q[1] === j; })) mix.push(mix.shift());
+    mix.forEach(function (q, j) { o.push(gcard(2 * w + 80, j * (h + gap), w, h, q[0], q[1], '#FFFFF3B8')); });
+    return enlarge(o, 1.5);
   });
 
   /* ================= 填空遮罩、嵌入媒體 ================= */
@@ -710,8 +775,476 @@ var MT = (function () {
     o.push(text(p.w / 2, p.h - 18, p.url ? p.url.slice(0, 48) : '（請在右側設定網址）', 11, '#FFB8A9E8', false)); return o;
   });
 
+  /* ================= 複合圖形：合併外框／挖空／尺寸／面積 ================= */
+  var COMP = (function () {
+    var TAU = Math.PI * 2, STEP = Math.PI / 90, FILL = '#FFBDE0FE';
+    function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+    function rnd() { return Math.random().toString(36).slice(2, 10); }
+    function copy(o) { return JSON.parse(JSON.stringify(o)); }
+
+    /* ---- 物件 → 封閉路徑（頁面座標）；每一段記錄它是否為圓弧 ---- */
+    function arcSeg(ring, cx, cy, r, a0, da) {   // 取樣點固定落在 2° 的倍數上，同一個圓的弧才會完全重合
+      var dir = da < 0 ? -1 : 1, a1 = a0 + da, list = [], k = dir > 0 ? Math.floor(a0 / STEP + 1e-6) + 1 : Math.ceil(a0 / STEP - 1e-6) - 1;
+      for (; dir > 0 ? k * STEP < a1 - 1e-6 : k * STEP > a1 + 1e-6; k += dir) list.push(k * STEP);
+      list.push(a1);
+      list.forEach(function (a) { ring.push({ p: [cx + r * Math.cos(a), cy + r * Math.sin(a)], arc: { cx: cx, cy: cy, r: r } }); });
+    }
+    // SVG 弧線參數（端點式）→ 圓心式
+    function arcCenter(x1, y1, rx, ry, large, sweep, x2, y2) {
+      var dx = (x1 - x2) / 2, dy = (y1 - y2) / 2, l = dx * dx / (rx * rx) + dy * dy / (ry * ry);
+      if (l > 1) { rx *= Math.sqrt(l); ry *= Math.sqrt(l); }
+      var num = rx * rx * ry * ry - rx * rx * dy * dy - ry * ry * dx * dx, den = rx * rx * dy * dy + ry * ry * dx * dx;
+      var co = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, num / den)), cxp = co * rx * dy / ry, cyp = -co * ry * dx / rx;
+      var a0 = Math.atan2((dy - cyp) / ry, (dx - cxp) / rx), a1 = Math.atan2((-dy - cyp) / ry, (-dx - cxp) / rx), da = a1 - a0;
+      if (!sweep && da > 0) da -= TAU; if (sweep && da < 0) da += TAU;
+      return { cx: cxp + (x1 + x2) / 2, cy: cyp + (y1 + y2) / 2, rx: rx, ry: ry, a0: a0, da: da };
+    }
+    // PathData（0..100）→ 多個封閉環；回傳的點已換算成 w×h 的區域座標
+    function parsePath(d, w, h) {
+      var t = String(d).match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g) || [], i = 0, cmd = '', x = 0, y = 0, sx = 0, sy = 0, rings = [], ring = null;
+      var kx = w / 100, ky = h / 100;
+      function num() { return parseFloat(t[i++]); }
+      function to(px, py) { if (!ring) { ring = [{ p: [x * kx, y * ky] }]; rings.push(ring); } ring.push({ p: [px * kx, py * ky] }); x = px; y = py; }
+      while (i < t.length) {
+        if (/[A-Za-z]/.test(t[i])) cmd = t[i++];
+        var c = cmd.toUpperCase(), rel = cmd !== c, ox = rel ? x : 0, oy = rel ? y : 0;
+        if (c === 'Z') { x = sx; y = sy; ring = null; cmd = ''; continue; }
+        if (c === 'M') { x = ox + num(); y = oy + num(); sx = x; sy = y; ring = null; cmd = rel ? 'l' : 'L'; }
+        else if (c === 'L') { var lx = ox + num(), ly = oy + num(); to(lx, ly); }
+        else if (c === 'H') to(ox + num(), y);
+        else if (c === 'V') to(x, oy + num());
+        else if (c === 'C' || c === 'Q') {
+          var p0 = [x, y], p1 = [ox + num(), oy + num()], p2 = [ox + num(), oy + num()], p3 = c === 'C' ? [ox + num(), oy + num()] : null, s;
+          for (s = 1; s <= 16; s++) {
+            var u = s / 16, v = 1 - u;
+            if (p3) to(v * v * v * p0[0] + 3 * v * v * u * p1[0] + 3 * v * u * u * p2[0] + u * u * u * p3[0], v * v * v * p0[1] + 3 * v * v * u * p1[1] + 3 * v * u * u * p2[1] + u * u * u * p3[1]);
+            else to(v * v * p0[0] + 2 * v * u * p1[0] + u * u * p2[0], v * v * p0[1] + 2 * v * u * p1[1] + u * u * p2[1]);
+            ring[ring.length - 1].curve = true;
+          }
+        } else if (c === 'A') {
+          var rx = num(), ry = num(); num(); var large = num(), sweep = num(), ex = ox + num(), ey = oy + num();
+          var a = arcCenter(x, y, rx, ry, large, sweep, ex, ey), R = a.rx * kx;
+          if (Math.abs(R - a.ry * ky) <= Math.max(0.3, R * 0.005)) {
+            if (!ring) { ring = [{ p: [x * kx, y * ky] }]; rings.push(ring); }
+            arcSeg(ring, a.cx * kx, a.cy * ky, (R + a.ry * ky) / 2, a.a0, a.da);
+            ring[ring.length - 1].p = [ex * kx, ey * ky]; x = ex; y = ey;
+          } else for (var k = 1; k <= 60; k++) { var an = a.a0 + a.da * k / 60; to(a.cx + a.rx * Math.cos(an), a.cy + a.ry * Math.sin(an)); ring[ring.length - 1].curve = true; }
+        } else return null;
+      }
+      return rings;
+    }
+    function localRings(it) {
+      var w = it.W, h = it.H, ring = [], i;
+      if (it.PathData) return parsePath(it.PathData, w, h);
+      if (it.Geom === 'ellipse') {
+        if (Math.abs(w - h) <= Math.max(1, w * 0.01)) { var r = (w + h) / 4; ring.push({ p: [w / 2 + r, h / 2] }); arcSeg(ring, w / 2, h / 2, r, 0, TAU); ring.pop(); ring[0].arc = { cx: w / 2, cy: h / 2, r: r }; return [ring]; }
+        for (i = 0; i < 180; i++) ring.push({ p: [w / 2 + w / 2 * Math.cos(i * STEP), h / 2 + h / 2 * Math.sin(i * STEP)], curve: true });
+        return [ring];
+      }
+      if (it.Geom === 'triangle') return [[{ p: [w / 2, 0] }, { p: [w, h] }, { p: [0, h] }]];
+      if (it.Geom === 'rtTriangle') return [[{ p: [0, 0] }, { p: [w, h] }, { p: [0, h] }]];
+      if (!it.Geom || it.Geom === 'rect' || it.Geom === 'roundRect') return [[{ p: [0, 0] }, { p: [w, 0] }, { p: [w, h] }, { p: [0, h] }]];
+      return null;
+    }
+    function usable(it) {
+      if (!it || (it.Kind && it.Kind !== 'Shape') || Math.max(it.W, it.H) < 10) return false;
+      if (it.Tag && it.Tag.indexOf('dim|') === 0) return false;   // 尺寸、直角記號不是圖形
+      if (it.Fill && it.Fill.Image) return false;
+      return !!(it.Fill || (it.Stroke && it.StrokeW > 0));
+    }
+    // 每一環是點陣列，第 i 點的 arc/curve 屬於「前一點 → 第 i 點」這一段（第 0 點屬於收尾段）
+    function rings(it) {
+      var L = localRings(it); if (!L) return null;
+      var a = (it.Rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), cx = it.X + it.W / 2, cy = it.Y + it.H / 2;
+      function tf(p) { var u = (it.FlipH ? it.W - p[0] : p[0]) - it.W / 2, v = (it.FlipV ? it.H - p[1] : p[1]) - it.H / 2; return [cx + u * c - v * s, cy + u * s + v * c]; }
+      return L.map(function (r) {
+        var out = r.map(function (q) { var o = { p: tf(q.p), curve: !!q.curve }; if (q.arc) { var m = tf([q.arc.cx, q.arc.cy]); o.arc = { cx: m[0], cy: m[1], r: q.arc.r }; } return o; });
+        if (out.length > 1 && dist(out[0].p, out[out.length - 1].p) < 0.6) { var last = out.pop(); if (last.arc) out[0].arc = last.arc; if (last.curve) out[0].curve = true; }
+        return out;
+      }).filter(function (r) { return r.length > 2; });
+    }
+
+    /* ---- 聯集／差集 ---- */
+    function inRings(R, x, y) {
+      var inside = false;
+      R.forEach(function (r) { for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var a = r[i].p, b = r[j].p; if ((a[1] > y) !== (b[1] > y) && x < a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) inside = !inside; } });
+      return inside;
+    }
+    function onSeg(p, a, b, tol) {   // 投影在線段內部且距離夠近 → 回傳比例
+      var dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy; if (l2 < 1e-9) return null;
+      var t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2, l = Math.sqrt(l2);
+      if (t * l <= tol || (1 - t) * l <= tol) return null;
+      return Math.abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / l <= tol ? t : null;
+    }
+    function weld(shapes, tol) {   // 手動拼接的小縫隙：靠很近的頂點併成同一點、貼到鄰邊上
+      var pts = [];
+      shapes.forEach(function (R, si) { R.forEach(function (r) { r.forEach(function (q) { pts.push({ q: q, s: si, curved: !!(q.arc || q.curve) }); }); }); });
+      var anchors = [];
+      pts.filter(function (o) { return !o.curved; }).concat(pts.filter(function (o) { return o.curved; })).forEach(function (o) {
+        for (var i = 0; i < anchors.length; i++) if (dist(anchors[i], o.q.p) <= tol) { o.q.p = anchors[i]; o.done = true; return; }
+        anchors.push(o.q.p);
+      });
+      pts.forEach(function (o) {
+        if (o.done || o.curved) return;
+        shapes.some(function (R, si) {
+          if (si === o.s) return false;
+          return R.some(function (r) {
+            return r.some(function (b, i) {
+              if (b.arc || b.curve) return false;
+              var a = r[(i + r.length - 1) % r.length].p, t = onSeg(o.q.p, a, b.p, tol);
+              if (t === null) return false;
+              o.q.p = [a[0] + (b.p[0] - a[0]) * t, a[1] + (b.p[1] - a[1]) * t]; return true;
+            });
+          });
+        });
+      });
+    }
+    function boolean(shapes, inside) {
+      var verts = [], grid = {};
+      function id(p) {
+        var gx = Math.round(p[0] * 20), gy = Math.round(p[1] * 20), i, j, k;
+        for (i = -1; i <= 1; i++) for (j = -1; j <= 1; j++) { var cell = grid[(gx + i) + ',' + (gy + j)]; if (cell) for (k = 0; k < cell.length; k++) if (dist(verts[cell[k]], p) < 0.04) return cell[k]; }
+        verts.push([p[0], p[1]]); (grid[gx + ',' + gy] || (grid[gx + ',' + gy] = [])).push(verts.length - 1); return verts.length - 1;
+      }
+      var E = [];
+      shapes.forEach(function (R) { R.forEach(function (r) { r.forEach(function (b, i) {
+        var a = r[(i + r.length - 1) % r.length].p; if (dist(a, b.p) < 0.01) return;
+        E.push({ a: a, b: b.p, arc: b.arc || null, curve: !!b.curve, cut: [], x0: Math.min(a[0], b.p[0]) - 0.05, x1: Math.max(a[0], b.p[0]) + 0.05, y0: Math.min(a[1], b.p[1]) - 0.05, y1: Math.max(a[1], b.p[1]) + 0.05 });
+      }); }); });
+      E.sort(function (p, q) { return p.x0 - q.x0; });
+      var i, j;
+      for (i = 0; i < E.length; i++) for (j = i + 1; j < E.length && E[j].x0 <= E[i].x1; j++) {
+        var P = E[i], Q = E[j]; if (Q.y0 > P.y1 || Q.y1 < P.y0) continue;
+        [[P, Q], [Q, P]].forEach(function (pr) { [pr[1].a, pr[1].b].forEach(function (p) { var t = onSeg(p, pr[0].a, pr[0].b, 0.04); if (t !== null) pr[0].cut.push([t, p]); }); });
+        var rx = P.b[0] - P.a[0], ry = P.b[1] - P.a[1], sx = Q.b[0] - Q.a[0], sy = Q.b[1] - Q.a[1], den = rx * sy - ry * sx;
+        if (Math.abs(den) < 1e-9) continue;
+        var t = ((Q.a[0] - P.a[0]) * sy - (Q.a[1] - P.a[1]) * sx) / den, u = ((Q.a[0] - P.a[0]) * ry - (Q.a[1] - P.a[1]) * rx) / den;
+        if (t > 1e-7 && t < 1 - 1e-7 && u > 1e-7 && u < 1 - 1e-7) { var x = [P.a[0] + rx * t, P.a[1] + ry * t]; P.cut.push([t, x]); Q.cut.push([u, x]); }
+      }
+      var seen = {}, out = [];
+      E.forEach(function (e) {
+        e.cut.sort(function (p, q) { return p[0] - q[0]; });
+        var chain = [id(e.a)].concat(e.cut.map(function (c) { return id(c[1]); }), [id(e.b)]);
+        for (var k = 0; k + 1 < chain.length; k++) {
+          var m = chain[k], n = chain[k + 1]; if (m === n) continue;
+          var key = Math.min(m, n) + '_' + Math.max(m, n); if (seen[key]) continue; seen[key] = true;
+          var a = verts[m], b = verts[n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, nx = -dy / l * 0.02, ny = dx / l * 0.02;
+          var left = inside(mx + nx, my + ny), right = inside(mx - nx, my - ny);
+          if (left === right) continue;
+          out.push({ from: left ? m : n, to: left ? n : m, arc: e.arc, curve: e.curve });
+        }
+      });
+      var by = {}, loops = [];
+      out.forEach(function (e) { (by[e.from] || (by[e.from] = [])).push(e); });
+      function ang(e) { return Math.atan2(verts[e.to][1] - verts[e.from][1], verts[e.to][0] - verts[e.from][0]); }
+      out.forEach(function (first) {
+        if (first.used) return;
+        var loop = [], e = first;
+        while (e && !e.used) {
+          e.used = true; loop.push({ p: verts[e.to], arc: e.arc, curve: e.curve });
+          var back = ang(e) + Math.PI, best = null, bv = 1e9;
+          (by[e.to] || []).forEach(function (f) { if (f.used) return; var turn = ((ang(f) - back) % TAU + TAU) % TAU; if (turn < bv) { bv = turn; best = f; } });
+          e = best;
+        }
+        if (loop.length > 2) loops.push(loop);
+      });
+      return loops.map(simplify);
+    }
+    function sameArc(a, b) { return !!a && !!b && Math.abs(a.cx - b.cx) < 0.6 && Math.abs(a.cy - b.cy) < 0.6 && Math.abs(a.r - b.r) < 0.6; }
+    function simplify(loop) {   // 併掉直線上多餘的點
+      var changed = true, L = loop;
+      while (changed && L.length > 3) {
+        changed = false;
+        for (var i = 0; i < L.length; i++) {
+          var a = L[(i + L.length - 1) % L.length], b = L[i], c = L[(i + 1) % L.length];
+          if (b.arc || c.arc || b.curve || c.curve) continue;
+          var ux = b.p[0] - a.p[0], uy = b.p[1] - a.p[1], vx = c.p[0] - b.p[0], vy = c.p[1] - b.p[1];
+          if (Math.abs(ux * vy - uy * vx) <= 0.02 * Math.hypot(ux, uy) * Math.hypot(vx, vy) / 10 && ux * vx + uy * vy > 0) { L.splice(i, 1); changed = true; break; }
+        }
+      }
+      return L;
+    }
+    // 把一環切成「直線段」與「連續圓弧」
+    function runs(loop) {
+      var n = loop.length, start = 0, i, out = [];
+      for (i = 0; i < n; i++) if (!loop[i].arc || !sameArc(loop[i].arc, loop[(i + n - 1) % n].arc)) { start = i; break; }
+      for (i = 0; i < n; i++) {
+        var k = (start + i) % n, q = loop[k], a = loop[(k + n - 1) % n].p, da = 0, last = out[out.length - 1];
+        if (q.arc) { da = Math.atan2(q.p[1] - q.arc.cy, q.p[0] - q.arc.cx) - Math.atan2(a[1] - q.arc.cy, a[0] - q.arc.cx); while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; }
+        if (q.arc && last && sameArc(last.arc, q.arc) && last.da * da >= 0) { last.b = q.p; last.da += da; }
+        else out.push({ a: a, b: q.p, arc: q.arc, curve: q.curve, da: da });
+      }
+      return out;
+    }
+    function measureLoops(loops, unit) {
+      var area = 0, peri = 0, PI = 3.14, approx = false;
+      loops.forEach(function (L) {
+        L.forEach(function (q, i) {
+          var a = L[(i + L.length - 1) % L.length].p, b = q.p; area += (a[0] * b[1] - b[0] * a[1]) / 2;
+          if (q.arc) {
+            var da = Math.atan2(b[1] - q.arc.cy, b[0] - q.arc.cx) - Math.atan2(a[1] - q.arc.cy, a[0] - q.arc.cx); while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+            area += q.arc.r * q.arc.r / 2 * (da * PI / Math.PI - Math.sin(da)); peri += q.arc.r * Math.abs(da) * PI / Math.PI;
+          } else { peri += dist(a, b); if (q.curve) approx = true; }
+        });
+      });
+      return { area: Math.round(Math.abs(area) / (unit * unit) * 100) / 100, peri: Math.round(peri / unit * 100) / 100, approx: approx };
+    }
+    function pathItem(loops, fill, stroke, sw) {
+      var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      loops.forEach(function (L) { L.forEach(function (q) { x0 = Math.min(x0, q.p[0]); y0 = Math.min(y0, q.p[1]); x1 = Math.max(x1, q.p[0]); y1 = Math.max(y1, q.p[1]); }); });
+      var w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), d = '';
+      function f(v) { return Math.round(v * 1000) / 1000; }
+      function pt(p) { return f((p[0] - x0) / w * 100) + ',' + f((p[1] - y0) / h * 100); }
+      loops.forEach(function (L) {
+        var R = runs(L);
+        d += 'M ' + pt(R[0].a) + ' ';
+        R.forEach(function (s) {
+          if (!s.arc) { d += 'L ' + pt(s.b) + ' '; return; }
+          var n = Math.max(1, Math.ceil(Math.abs(s.da) / (Math.PI * 0.67))), a0 = Math.atan2(s.a[1] - s.arc.cy, s.a[0] - s.arc.cx);
+          for (var k = 1; k <= n; k++) {
+            var an = a0 + s.da * k / n, e = k === n ? s.b : [s.arc.cx + s.arc.r * Math.cos(an), s.arc.cy + s.arc.r * Math.sin(an)];
+            d += 'A ' + f(s.arc.r / w * 100) + ',' + f(s.arc.r / h * 100) + ' 0 0 ' + (s.da > 0 ? 1 : 0) + ' ' + pt(e) + ' ';
+          }
+        });
+        d += 'Z ';
+      });
+      return { Kind: 'Shape', Geom: 'rect', PathData: d.trim(), X: x0, Y: y0, W: w, H: h, Fill: fill ? { Color: fill } : null, Stroke: stroke, StrokeW: sw };
+    }
+
+    /* ---- 尺寸標示 ---- */
+    function fmt(v) { return String(Math.round(v * 100) / 100); }
+    function dimText(cx, cy, str, inst) {
+      var w = str.length * 13 + 34;
+      return { Kind: 'Shape', Geom: 'rect', X: cx - w / 2, Y: cy - 15, W: w, H: 30, Fill: null, Runs: [{ Text: str, Size: 20, Color: INK, Font: '標楷體' }], Align: 'ctr', Anchor: 'ctr', Insets: [0, 0, 0, 0], Wrap: false, Tag: 'dim|' + inst };
+    }
+    // 直角記號：頂點 p，沿 u、v（單位向量）各走 s
+    function rightMark(p, u, v, s, inst) {
+      var o = poly([[p[0] + u[0] * s, p[1] + u[1] * s], [p[0] + (u[0] + v[0]) * s, p[1] + (u[1] + v[1]) * s], [p[0] + v[0] * s, p[1] + v[1] * s]], null, INK, 1.5, true);
+      o.Kind = 'Shape'; o.Tag = 'dim|' + inst; return o;
+    }
+    function dimsOf(loops, unit, inst) {
+      var out = [], circles = [];
+      loops.forEach(function (L) {
+        L.forEach(function (q, i) {   // 內角是 90° 的兩條直邊
+          var nx = L[(i + 1) % L.length], a = L[(i + L.length - 1) % L.length].p, b = q.p, c = nx.p;
+          if (q.arc || q.curve || nx.arc || nx.curve) return;
+          var l1 = dist(a, b), l2 = dist(b, c); if (l1 < 24 || l2 < 24) return;
+          var u = [(a[0] - b[0]) / l1, (a[1] - b[1]) / l1], v = [(c[0] - b[0]) / l2, (c[1] - b[1]) / l2];
+          if (Math.abs(u[0] * v[0] + u[1] * v[1]) < 0.01 && u[0] * v[1] - u[1] * v[0] < 0) out.push(rightMark(b, u, v, 13, inst));
+        });
+        runs(L).forEach(function (s) {
+          if (s.arc) {
+            if (circles.some(function (c) { return sameArc(c, s.arc); })) return;
+            circles.push(s.arc);
+            var a = Math.atan2(s.a[1] - s.arc.cy, s.a[0] - s.arc.cx) + s.da / 2, ux = Math.cos(a), uy = Math.sin(a);
+            // 外凸的弧標在圖形外；挖空的洞（內凹）標在圓心
+            var out2 = s.da > 0, lx = out2 ? s.arc.cx + ux * (s.arc.r + 66 * Math.abs(ux) + 8) : s.arc.cx, ly = out2 ? s.arc.cy + uy * (s.arc.r + 20) : s.arc.cy;
+            out.push(dimText(lx, ly, '半徑' + fmt(s.arc.r / unit) + '公分', inst));
+          } else if (!s.curve) {
+            var dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], l = Math.hypot(dx, dy), v = l / unit;
+            if (v < 0.45) return;
+            if (Math.abs(dx) > 0.5 && Math.abs(dy) > 0.5 && Math.abs(v * 10 - Math.round(v * 10)) > 0.08) return;   // 斜邊不是整齊的數字就不標
+            var nx = -dy / l, ny = dx / l;
+            out.push(dimText((s.a[0] + s.b[0]) / 2 - nx * (18 + Math.abs(nx) * 24), (s.a[1] + s.b[1]) / 2 - ny * 18, fmt(v) + '公分', inst));
+          }
+        });
+      });
+      return out;
+    }
+
+    /* ---- 對外 ---- */
+    function meta(it) { if (!it || !it.Tag || it.Tag.indexOf('comp|') !== 0) return null; try { return JSON.parse(it.Tag.slice(5)); } catch (e) { return null; } }
+    function build(items, op, unit) {
+      var use = [], shapes = [], bad = 0, i;
+      for (i = 0; i < items.length; i++) {
+        if (!usable(items[i])) continue;
+        var r = rings(items[i]); if (!r || !r.length) { bad++; continue; }
+        use.push(i); shapes.push(r);
+      }
+      if (bad) return { error: '選取的圖形中有不支援的形狀，請改用矩形、圓形或「平面圖形」裡的圖形' };
+      if (use.length < (op === 'cut' ? 2 : 1)) return { error: op === 'cut' ? '挖掉需要至少選兩個圖形' : '沒有可以合併的圖形' };
+      weld(shapes, 1.5);
+      var base = 0;
+      if (op === 'cut') {   // 最大的圖形當底，其他從它身上挖掉
+        var big = -1;
+        shapes.forEach(function (R, k) { var a = 0; R.forEach(function (ring) { a += measureLoops([ring], 1).area; }); if (a > big) { big = a; base = k; } });
+      }
+      var loops = boolean(shapes, function (x, y) {
+        if (op !== 'cut') return shapes.some(function (R) { return inRings(R, x, y); });
+        return inRings(shapes[base], x, y) && !shapes.some(function (R, k) { return k !== base && inRings(R, x, y); });
+      });
+      if (!loops.length) return { error: '結果是空的：圖形被完全挖掉了' };
+      var groups = {}, remove = [], src = [];
+      use.forEach(function (k) { if (items[k].Grp) groups[items[k].Grp] = true; });
+      items.forEach(function (it, k) { if (use.indexOf(k) >= 0 || (it.Grp && groups[it.Grp])) { remove.push(k); if (!(it.Tag && it.Tag.indexOf('dim|') === 0)) src.push(copy(it)); } });
+      var res = pathItem(loops, FILL, INK, 3), inst = rnd();
+      res.Grp = inst;
+      res.Tag = 'comp|' + JSON.stringify({ inst: inst, unit: unit, box: [res.X, res.Y, res.W, res.H], src: src });
+      var dims = dimsOf(loops, unit, inst); dims.forEach(function (d) { d.Grp = inst; });
+      var outer = 0;
+      if (op !== 'cut') loops.forEach(function (L) { var a = 0; L.forEach(function (q, k) { var p = L[(k + L.length - 1) % L.length].p; a += p[0] * q.p[1] - q.p[0] * p[1]; }); if (a > 0) outer++; });
+      return { remove: remove, items: [res].concat(dims), note: outer > 1 ? '提醒：有圖形沒有接在一起' : null };
+    }
+    function loopsOf(it) { var R = rings(it); return R && R.length ? R : null; }
+    function measure(it) { var m = meta(it); if (!m) return null; var R = loopsOf(it); if (!R) return null; var r = measureLoops(R, m.unit); r.unit = m.unit; return r; }
+    function dims(it) { var m = meta(it), R = m && loopsOf(it); if (!R) return []; var d = dimsOf(R, m.unit, m.inst); d.forEach(function (o) { o.Grp = it.Grp; }); return d; }
+    // 原始圖形跟著複合圖形目前的位置、大小、旋轉換算
+    function parts(it) {
+      var m = meta(it); if (!m) return [];
+      var b = m.box, kx = it.W / b[2], ky = it.H / b[3], a = (it.Rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), cx = it.X + it.W / 2, cy = it.Y + it.H / 2;
+      return m.src.map(function (o) {
+        var p = copy(o), x = (o.X + o.W / 2 - b[0]) * kx - it.W / 2, y = (o.Y + o.H / 2 - b[1]) * ky - it.H / 2;
+        p.W = o.W * kx; p.H = o.H * ky; p.X = cx + x * c - y * s - p.W / 2; p.Y = cy + x * s + y * c - p.H / 2; p.Rot = ((o.Rot || 0) + (it.Rot || 0)) % 360;
+        return p;
+      });
+    }
+    function cuts(it) {
+      return parts(it).filter(usable).map(function (p) { var R = loopsOf(p); if (!R) return null; var o = pathItem(R, null, '#FFE5484D', 2.5); o.Dash = 'dash'; return o; }).filter(Boolean);
+    }
+    // 吸附用：頂點與直線邊
+    function snap(items) {
+      var v = [], e = [];
+      items.forEach(function (it) {
+        if (!usable(it)) return;
+        var R = loopsOf(it); if (!R) return;
+        R.forEach(function (r) { r.forEach(function (q, i) {
+          var a = r[(i + r.length - 1) % r.length];
+          if (q.arc) { var m = Math.round(Math.atan2(q.p[1] - q.arc.cy, q.p[0] - q.arc.cx) / (Math.PI / 2) * 1000) / 1000; if (m === Math.round(m) || !a.arc) v.push(q.p); if (!a.arc) v.push(a.p); }
+          else if (!q.curve) { v.push(q.p); e.push([a.p[0], a.p[1], q.p[0], q.p[1]]); }
+        }); });
+      });
+      return { v: v, e: e };
+    }
+    /* 點兩下頂點：往對邊（底）畫高。回傳虛線、直角記號、長度；不是頂點回傳空陣列 */
+    function verts(it) {   // 三角形（封閉、三個直邊頂點）→ 頁面座標的頂點；不是則 null
+      if (!usable(it) || (it.PathData && !/z/i.test(it.PathData))) return null;
+      var R = loopsOf(it);
+      if (!R || R.length !== 1 || R[0].length !== 3 || R[0].some(function (q) { return q.arc || q.curve; })) return null;
+      return R[0].map(function (q) { return q.p; });
+    }
+    // 三角形第 i 個頂點到對邊的高；垂足落在邊外時補延長線
+    function altitude(P, i, unit, tag) {
+      var V = P[i], a = P[(i + 1) % 3], b = P[(i + 2) % 3], dx = b[0] - a[0], dy = b[1] - a[1], t = ((V[0] - a[0]) * dx + (V[1] - a[1]) * dy) / (dx * dx + dy * dy);
+      var F = [a[0] + dx * t, a[1] + dy * t], h = dist(V, F); if (!(h >= 2)) return [];
+      return drawHeight(V, F, h, a, b, t, unit, tag);
+    }
+    function drawHeight(V, F, h, a, b, t, unit, tag, side) {
+      side = side || -1;   // 長度標在高的哪一側（梯形標在內側，才不會壓到腰）
+      var out = [];
+      function dashed(p, q) { var o = line(p[0], p[1], q[0], q[1], INK, 2); o.Dash = 'dash'; o.Tag = tag; return o; }
+      out.push(dashed(V, F));
+      if (t < -1e-6 || t > 1 + 1e-6) out.push(dashed(t < 0 ? a : b, F));
+      var far = dist(F, a) > dist(F, b) ? a : b, lu = dist(far, F), u = [(far[0] - F[0]) / lu, (far[1] - F[1]) / lu], v = [(V[0] - F[0]) / h, (V[1] - F[1]) / h];
+      var mark = rightMark(F, u, v, Math.min(13, h / 2), ''); mark.Tag = tag; out.push(mark);
+      var label = fmt(h / unit) + '公分', d = dimText((V[0] + F[0]) / 2 + side * u[0] * (label.length * 6 + 16), (V[1] + F[1]) / 2 + side * u[1] * 16, label, ''); d.Tag = tag; out.push(d);
+      return out;
+    }
+    function corners(it) {   // 可拖曳的頂點（三角形或四邊形）
+      var R = usable(it) && loopsOf(it);
+      return R && R.length === 1 && (R[0].length === 3 || R[0].length === 4) ? R[0].map(function (q) { return q.p; }) : null;
+    }
+    var isTrap = function (it) { return !!it.Tag && it.Tag.indexOf('math|freetrap|') === 0; };
+    // 梯形（頂點 0、1 是上底，2、3 是下底）：第 i 個頂點到另一條底的高
+    function trapHeight(P, i, unit, tag) {
+      var V = P[i], a = P[i < 2 ? 3 : 0], b = P[i < 2 ? 2 : 1], dx = b[0] - a[0], dy = b[1] - a[1], t = ((V[0] - a[0]) * dx + (V[1] - a[1]) * dy) / (dx * dx + dy * dy);
+      var F = [a[0] + dx * t, a[1] + dy * t], h = dist(V, F); if (!(h >= 2)) return [];
+      return drawHeight(V, F, h, a, b, t, unit, tag, 1);
+    }
+    function crosses(a, b, c, d) {
+      function side(p, q, r) { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); }
+      return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+    }
+    // 拖動第 i 個頂點：回傳圖形的新外框與路徑，以及跟著重畫的高
+    function reshape(it, i, x, y, mates, unit) {
+      var P = corners(it); if (!P) return null;
+      var n = P.length, trap = n === 4 && isTrap(it);
+      if (trap) {   // 同一條底的另一點跟著上下移，兩底保持平行
+        var j = i ^ 1, bx = P[1][0] - P[0][0], by = P[1][1] - P[0][1], L = Math.hypot(bx, by) || 1, ux = bx / L, uy = by / L, dx = x - P[i][0], dy = y - P[i][1], along = dx * ux + dy * uy;
+        P[j] = [P[j][0] + dx - along * ux, P[j][1] + dy - along * uy];
+      }
+      P[i] = [x, y];
+      for (var k = 0; k < n; k++) if (dist(P[k], P[(k + 1) % n]) < 8) return null;
+      if (n === 4 && (crosses(P[0], P[1], P[2], P[3]) || crosses(P[1], P[2], P[3], P[0]))) return null;   // 邊不可交叉
+      if (trap && (P[1][0] - P[0][0]) * (P[2][0] - P[3][0]) + (P[1][1] - P[0][1]) * (P[2][1] - P[3][1]) <= 0) return null;
+      var area = 0; for (k = 0; k < n; k++) area += P[k][0] * P[(k + 1) % n][1] - P[(k + 1) % n][0] * P[k][1];
+      var o = poly(P, null, null, 0);
+      if (o.W < 4 || o.H < 4 || Math.abs(area) < 200) return null;
+      var add = [];
+      P.forEach(function (_, k) {
+        var tag = 'dim|h:' + k, old = (mates || []).filter(function (m) { return m.Tag === tag; });
+        if (!old.length) return;
+        var h = n === 3 ? altitude(P, k, unit, tag) : trap ? trapHeight(P, k, unit, tag) : [];
+        if (h.length && old.some(function (m) { return m.Runs && m.Runs.length && m.Runs[0].Text === '？'; })) h[h.length - 1].Runs[0].Text = '？';
+        h.forEach(function (q) { q.Grp = it.Grp; add.push(q); });
+      });
+      return { item: { X: o.X, Y: o.Y, W: o.W, H: o.H, PathData: o.PathData }, add: add };
+    }
+    function height(it, px, py, tol, unit) {
+      var m = meta(it), T = verts(it);
+      if (T) {
+        var near = -1, nd = tol;
+        T.forEach(function (p, k) { var d = Math.hypot(p[0] - px, p[1] - py); if (d < nd) { nd = d; near = k; } });
+        if (near < 0) return [];
+        var res = altitude(T, near, m ? m.unit : unit, m ? 'dim|' + m.inst : 'dim|h:' + near);
+        res.forEach(function (o) { o.Grp = it.Grp; });
+        return res;
+      }
+      var Q = isTrap(it) && corners(it);
+      if (Q && Q.length === 4) {
+        var qi = -1, qd = tol;
+        Q.forEach(function (p, k) { var d = Math.hypot(p[0] - px, p[1] - py); if (d < qd) { qd = d; qi = k; } });
+        if (qi < 0) return [];
+        var th = trapHeight(Q, qi, unit, 'dim|h:' + qi);
+        th.forEach(function (o) { o.Grp = it.Grp; });
+        return th;
+      }
+      var R = m && loopsOf(it); if (!R) return [];
+      var V = null, best = tol, edges = [];
+      R.forEach(function (r) { r.forEach(function (q, i) {
+        var a = r[(i + r.length - 1) % r.length], nx = r[(i + 1) % r.length];
+        if (!q.arc && !q.curve) edges.push([a.p, q.p]);
+        var corner = !(q.arc && nx.arc) && !(q.curve && nx.curve), d = Math.hypot(q.p[0] - px, q.p[1] - py);
+        if (corner && d < best) { best = d; V = q.p; }
+      }); });
+      if (!V) return [];
+      var pick = null, score = 1e9;
+      edges.forEach(function (e) {
+        var a = e[0], b = e[1], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = ((V[0] - a[0]) * dx + (V[1] - a[1]) * dy) / l2;
+        var F = [a[0] + dx * t, a[1] + dy * t], h = dist(V, F), on = t >= -1e-6 && t <= 1 + 1e-6, flat = Math.abs(dy) < 0.5;
+        if (h < 2) return;
+        if (on && !inRings(R, (V[0] + F[0]) / 2, (V[1] + F[1]) / 2)) return;
+        if (!on && !flat) return;   // 鈍角三角形：只允許落在水平底邊的延長線上
+        var s = (on ? 0 : 2e6) + (flat ? 0 : 1e6) + h;
+        if (s < score) { score = s; pick = { F: F, h: h, a: a, b: b, on: on, t: t }; }
+      });
+      if (!pick) return [];
+      var out = drawHeight(V, pick.F, pick.h, pick.a, pick.b, pick.t, m.unit, 'dim|' + m.inst);
+      out.forEach(function (o) { o.Grp = it.Grp; });
+      return out;
+    }
+    /* 格線模式插入的平面圖形：以圖形本身（不含頂點字母）對齊整數格。uniform = 維持形狀只定寬度；even = 寬度取偶數格（半徑才是整數） */
+    function fit(items, cm, kind) {
+      var v = snap(items).v; if (!v.length) return items;
+      var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      v.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+      var uniform = /^(tri|reg|circle|semi|quarter|sector)$/.test(kind), even = kind === 'circle' || kind === 'semi';
+      var cells = even ? Math.max(2, 2 * Math.round((x1 - x0) / cm / 2)) : Math.max(1, Math.round((x1 - x0) / cm));
+      var kx = cells * cm / (x1 - x0), ky = uniform ? kx : Math.max(1, Math.round((y1 - y0) / cm)) * cm / (y1 - y0);
+      var left = Math.round(x0 / cm) * cm, bottom = Math.round(y1 / cm) * cm;
+      items.forEach(function (it) {
+        var cx = left + (it.X + it.W / 2 - x0) * kx, cy = bottom + (it.Y + it.H / 2 - y1) * ky;
+        if (it.Fill || it.Stroke) { it.W *= kx; it.H *= ky; }
+        it.X = cx - it.W / 2; it.Y = cy - it.H / 2;
+      });
+      return items;
+    }
+    return { verts: verts, corners: corners, reshape: reshape, height: height, fit: fit, build: build, measure: measure, dims: dims, parts: parts, cuts: cuts, snap: snap };
+  })();
+
   /* ---------- 對外介面 ---------- */
   var out = {};
+  out.comp = COMP;
+  out.compJson = function (fn, argsJson) { return JSON.stringify(COMP[fn].apply(null, JSON.parse(argsJson))); };
   out.catalog = function () { return T.map(function (t) { return { id: t.id, cat: t.cat, name: t.name, icon: t.icon, mode: t.mode, desc: t.desc, params: t.params }; }); };
   out.make = function (id, params) {
     var t = T.filter(function (x) { return x.id === id; })[0];

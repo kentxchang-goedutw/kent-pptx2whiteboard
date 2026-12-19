@@ -131,6 +131,8 @@ public partial class ClassroomPanel : UserControl
             }
         }
 
+        RefreshPoll();
+
         // 小組
         var gsig = string.Join("|", studs.Select(x => x.Name + ":" + x.Group));
         if (gsig != groupSig)
@@ -291,7 +293,7 @@ public partial class ClassroomPanel : UserControl
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
-            var (a, orig) = await ClassBuild.CreateAsync(srv, main.DeckForClass, list, title, RbGroup.IsChecked == true, ChkResubmit.IsChecked == true,
+            var (a, orig) = await ClassBuild.CreateAsync(srv, main.DeckForClass, list, title, RbGroup.IsChecked == true, ChkResubmit.IsChecked == true, ChkCheck.IsChecked == true,
                 new Progress<string>(t => TxtSendInfo.Text = t));
             srv.AddAssignment(a, orig);
             TxtSendInfo.Text = $"✔ 已派送「{title}」（{list.Count} 頁）";
@@ -357,6 +359,8 @@ public partial class ClassroomPanel : UserControl
         {
             curA = a;
             pageSel = 0;
+            comparing.Clear();
+            UpdateCompareBtn();
             BuildPageBar();
             await RebuildInbox();
         }
@@ -409,13 +413,15 @@ public partial class ClassroomPanel : UserControl
         DockPanel.SetDock(chip, Dock.Right);
         head.Children.Add(chip);
         head.Children.Add(new TextBlock { Text = who, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0), MaxWidth = width - 120, ToolTip = who });
+        var body = new StackPanel { Children = { new Border { Background = Brushes.White, CornerRadius = new CornerRadius(6), ClipToBounds = true, Opacity = rec == null ? 0.45 : 1, Child = img }, head } };
+        if (rec != null && mode == "page") body.Children.Add(CompareBox(owner));
         var card = new Border
         {
             CornerRadius = new CornerRadius(14), Background = B("LavSoft"), Padding = new Thickness(8), Margin = new Thickness(0, 0, 12, 12), Cursor = rec == null ? Cursors.Arrow : Cursors.Hand,
-            Child = new StackPanel { Children = { new Border { Background = Brushes.White, CornerRadius = new CornerRadius(6), ClipToBounds = true, Opacity = rec == null ? 0.45 : 1, Child = img }, head } }
+            Child = body
         };
         if (rec != null)
-            card.MouseLeftButtonUp += (_, _) => OpenViewer(a, withWork, Math.Max(0, withWork.IndexOf(owner)), page);
+            card.MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is not System.Windows.Controls.CheckBox) OpenViewer(a, withWork, Math.Max(0, withWork.IndexOf(owner)), page); };
         return (card, img);
     }
 
@@ -424,7 +430,7 @@ public partial class ClassroomPanel : UserControl
         int my = ++rev;
         InboxHost.Children.Clear();
         PageBarScroll.Visibility = mode == "page" ? Visibility.Visible : Visibility.Collapsed;
-        BtnLoadWall.Visibility = mode == "page" ? Visibility.Visible : Visibility.Collapsed;
+        BtnLoadWall.Visibility = BtnCompare.Visibility = mode == "page" ? Visibility.Visible : Visibility.Collapsed;
         if (curA == null) { InboxInfo.Text = "還沒有作業。到「派送作業」選好頁面後派送，學生的回傳會出現在這裡。"; return; }
         var a = curA;
         var recs = srv.RecordsOf(a);
